@@ -1,5 +1,10 @@
 import { apiRequest, ApiError } from "./apiClient";
 import { DEMO_USERNAME, isDemoToken } from "./tokenService";
+import {
+  formatarPosicao,
+  normalizarChavePosicao,
+  posicaoParaApi,
+} from "../constants/posicoes";
 
 export interface Racha {
   id: string;
@@ -9,17 +14,221 @@ export interface Racha {
   data?: string; // formato ISO: AAAA-MM-DD
   horario?: string; // HH:MM
   local?: string;
+  status?: "ABERTO" | "EM_ANDAMENTO" | "FINALIZADO";
   confirmados: number;
   vagas?: number;
 }
+
+export type TipoAvaliacao = "GERAL" | "AVANCADA";
+
+export type AtributoEsporteChave =
+  | "FINALIZACAO"
+  | "PASSE_VISAO"
+  | "CONTROLE_BOLA"
+  | "DEFESA"
+  | "FISICO_FORCA"
+  | "AGILIDADE"
+  | "ARREMESSO"
+  | "PASSE"
+  | "REBOTE"
+  | "SAQUE"
+  | "RECEPCAO"
+  | "LEVANTAMENTO"
+  | "ATAQUE"
+  | "BLOQUEIO"
+  | "DEFESA_FUNDO";
+
+export interface AtributoMeta {
+  chave: AtributoEsporteChave;
+  rotulo: string;
+  curto: string;
+}
+
+export const ATRIBUTOS_POR_ESPORTE: Record<
+  "FUTEBOL" | "BASQUETE" | "VOLEI",
+  AtributoMeta[]
+> = {
+  FUTEBOL: [
+    { chave: "FINALIZACAO", rotulo: "Finalização", curto: "FIN" },
+    { chave: "PASSE_VISAO", rotulo: "Passe e Visão", curto: "PAS" },
+    { chave: "CONTROLE_BOLA", rotulo: "Controle de Bola", curto: "CON" },
+    { chave: "DEFESA", rotulo: "Defesa", curto: "DEF" },
+    { chave: "FISICO_FORCA", rotulo: "Físico e Força", curto: "FIS" },
+    { chave: "AGILIDADE", rotulo: "Agilidade", curto: "AGI" },
+  ],
+  BASQUETE: [
+    { chave: "FINALIZACAO", rotulo: "Finalização", curto: "FIN" },
+    { chave: "ARREMESSO", rotulo: "Arremesso", curto: "ARR" },
+    { chave: "CONTROLE_BOLA", rotulo: "Controle de Bola", curto: "CON" },
+    { chave: "PASSE", rotulo: "Passe", curto: "PAS" },
+    { chave: "DEFESA", rotulo: "Defesa", curto: "DEF" },
+    { chave: "REBOTE", rotulo: "Rebote", curto: "REB" },
+  ],
+  VOLEI: [
+    { chave: "SAQUE", rotulo: "Saque", curto: "SAQ" },
+    { chave: "RECEPCAO", rotulo: "Recepção", curto: "REC" },
+    { chave: "LEVANTAMENTO", rotulo: "Levantamento", curto: "LEV" },
+    { chave: "ATAQUE", rotulo: "Ataque", curto: "ATA" },
+    { chave: "BLOQUEIO", rotulo: "Bloqueio", curto: "BLO" },
+    { chave: "DEFESA_FUNDO", rotulo: "Defesa de Fundo", curto: "DEF" },
+  ],
+};
+
+export const PESOS_ARQUETIPO_POSICAO: Record<
+  string,
+  Partial<Record<AtributoEsporteChave, number>>
+> = {
+  GOLEIRO: {
+    FINALIZACAO: 0.05,
+    PASSE_VISAO: 0.1,
+    CONTROLE_BOLA: 0.1,
+    DEFESA: 0.35,
+    FISICO_FORCA: 0.15,
+    AGILIDADE: 0.25,
+  },
+  ZAGUEIRO: {
+    FINALIZACAO: 0.05,
+    PASSE_VISAO: 0.15,
+    CONTROLE_BOLA: 0.1,
+    DEFESA: 0.35,
+    FISICO_FORCA: 0.25,
+    AGILIDADE: 0.1,
+  },
+  MEIO_CAMPISTA: {
+    FINALIZACAO: 0.15,
+    PASSE_VISAO: 0.3,
+    CONTROLE_BOLA: 0.25,
+    DEFESA: 0.1,
+    FISICO_FORCA: 0.1,
+    AGILIDADE: 0.1,
+  },
+  ATACANTE: {
+    FINALIZACAO: 0.35,
+    PASSE_VISAO: 0.1,
+    CONTROLE_BOLA: 0.2,
+    DEFESA: 0.05,
+    FISICO_FORCA: 0.1,
+    AGILIDADE: 0.2,
+  },
+  ARMADOR: {
+    FINALIZACAO: 0.15,
+    ARREMESSO: 0.2,
+    CONTROLE_BOLA: 0.25,
+    PASSE: 0.25,
+    DEFESA: 0.1,
+    REBOTE: 0.05,
+  },
+  ALA: {
+    FINALIZACAO: 0.2,
+    ARREMESSO: 0.25,
+    CONTROLE_BOLA: 0.15,
+    PASSE: 0.1,
+    DEFESA: 0.2,
+    REBOTE: 0.1,
+  },
+  PIVO: {
+    FINALIZACAO: 0.25,
+    ARREMESSO: 0.05,
+    CONTROLE_BOLA: 0.05,
+    PASSE: 0.1,
+    DEFESA: 0.25,
+    REBOTE: 0.3,
+  },
+  LEVANTADOR: {
+    SAQUE: 0.15,
+    RECEPCAO: 0.1,
+    LEVANTAMENTO: 0.4,
+    ATAQUE: 0.05,
+    BLOQUEIO: 0.1,
+    DEFESA_FUNDO: 0.2,
+  },
+  PONTEIRO: {
+    SAQUE: 0.15,
+    RECEPCAO: 0.25,
+    LEVANTAMENTO: 0.05,
+    ATAQUE: 0.25,
+    BLOQUEIO: 0.1,
+    DEFESA_FUNDO: 0.2,
+  },
+  CENTRAL: {
+    SAQUE: 0.1,
+    RECEPCAO: 0.05,
+    LEVANTAMENTO: 0.05,
+    ATAQUE: 0.35,
+    BLOQUEIO: 0.4,
+    DEFESA_FUNDO: 0.05,
+  },
+  OPOSTO: {
+    SAQUE: 0.2,
+    RECEPCAO: 0.05,
+    LEVANTAMENTO: 0.05,
+    ATAQUE: 0.4,
+    BLOQUEIO: 0.2,
+    DEFESA_FUNDO: 0.1,
+  },
+  LIBERO: {
+    SAQUE: 0.05,
+    RECEPCAO: 0.45,
+    LEVANTAMENTO: 0.1,
+    ATAQUE: 0,
+    BLOQUEIO: 0,
+    DEFESA_FUNDO: 0.4,
+  },
+};
+
+export function obterPesosPosicao(
+  posicaoExibicao: string
+): Partial<Record<AtributoEsporteChave, number>> {
+  const chave = posicaoExibicao
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[-\s]+/g, "_")
+    .toUpperCase();
+  return PESOS_ARQUETIPO_POSICAO[chave] ?? {};
+}
+
+export function calcularNotaPonderadaLocal(
+  posicaoExibicao: string,
+  atributos: Partial<Record<AtributoEsporteChave, number>>
+): number {
+  const pesos = obterPesosPosicao(posicaoExibicao);
+  let somaCent = 0;
+  let somaPesosCent = 0;
+  for (const [k, peso] of Object.entries(pesos)) {
+    const pCent = Math.round((peso ?? 0) * 100);
+    if (pCent <= 0) continue;
+    const val = atributos[k as AtributoEsporteChave];
+    if (typeof val === "number" && !Number.isNaN(val)) {
+      somaCent += Math.round(val * 10) * pCent;
+      somaPesosCent += pCent;
+    }
+  }
+  if (somaPesosCent <= 0) return 4.0;
+  return Math.round(somaCent / somaPesosCent) / 10;
+}
+
+export type AvaliarMembroPayload =
+  | { tipo: "GERAL"; nota: number }
+  | {
+      tipo: "AVANCADA";
+      atributos: Partial<Record<AtributoEsporteChave, number>>;
+    };
 
 export interface MembroRacha {
   id: string;
   nome: string;
   posicao: string;
   notaInicial: number;
+  minhaNota?: number | null;
+  meuTipoAvaliacao?: TipoAvaliacao | null;
+  meusAtributos?: Partial<Record<AtributoEsporteChave, number>> | null;
+  mediaAtributos?: Partial<Record<AtributoEsporteChave, number>>;
+  totalAvaliacoes?: number;
   userId?: string;
   username?: string;
+  papel?: "ADMIN" | "PLAYER";
+  avatarJson?: string | null;
 }
 
 export interface SalvarMembroDTO {
@@ -35,9 +244,58 @@ export interface TimeEquilibradoAPI {
   jogadores: MembroRacha[];
 }
 
+export interface GrupoDeForaAPI {
+  nome?: string;
+  mediaOvr: number;
+  jogadores: MembroRacha[];
+}
+
 export interface ResultadoEquilibrioTimes {
   times: TimeEquilibradoAPI[];
-  deFora: MembroRacha[];
+  deFora: GrupoDeForaAPI | null;
+}
+
+export type StatusRacha = "ABERTO" | "EM_ANDAMENTO" | "FINALIZADO";
+
+export interface PartidaAtivaAPI {
+  ativa: boolean;
+  fase: "EM_JOGO" | "INTERVALO" | "PAUSADO";
+  timeAId: number;
+  timeANome: string;
+  placarA: number;
+  timeBId: number;
+  timeBNome: string;
+  placarB: number;
+  duracaoMinutos: number;
+  intervaloMinutos: number;
+  segundosRestantes: number;
+  rodando: boolean;
+  atualizadoEmEpochMs: number;
+  metaPontos?: number;
+  melhorDeSets?: number;
+  setsA?: number;
+  setsB?: number;
+  usarCronometro?: boolean;
+}
+
+export interface PartidaHistoricoAPI {
+  id: string;
+  timeANome: string;
+  timeBNome: string;
+  placarTimeA: number;
+  placarTimeB: number;
+  detalhePlacar?: string;
+  dataPartida?: string;
+}
+
+export interface EstadoRachaAPI {
+  status: StatusRacha;
+  servidorAgoraEpochMs: number;
+  formato?: string;
+  times: TimeEquilibradoAPI[];
+  deFora: GrupoDeForaAPI | null;
+  partidaAtual: PartidaAtivaAPI | null;
+  partidas: PartidaHistoricoAPI[];
 }
 
 type Bruto = Record<string, unknown>;
@@ -95,6 +353,16 @@ function normalizarRacha(bruto: Bruto): Racha {
 
   const participantes = bruto["participantes"];
 
+  const statusBruto = texto(pegar(bruto, ["status"]))?.toUpperCase();
+  const status: StatusRacha | undefined =
+    statusBruto === "FINALIZADO"
+      ? "FINALIZADO"
+      : statusBruto === "EM_ANDAMENTO"
+        ? "EM_ANDAMENTO"
+        : statusBruto === "ABERTO"
+          ? "ABERTO"
+          : undefined;
+
   return {
     id: String(pegar(bruto, ["id", "uuid"]) ?? ""),
     nome: texto(pegar(bruto, ["nome", "name", "titulo"])) ?? "Racha sem nome",
@@ -105,6 +373,7 @@ function normalizarRacha(bruto: Bruto): Racha {
     data,
     horario: horario?.slice(0, 5),
     local: texto(pegar(bruto, ["local", "localizacao", "endereco"])),
+    status,
     confirmados:
       numero(
         pegar(bruto, ["confirmados", "qtdConfirmados", "totalConfirmados"])
@@ -333,40 +602,6 @@ export async function criarRacha(
 
 export const createRacha = criarRacha;
 
-const POSICOES_EXIBICAO: Record<string, string> = {
-  GOLEIRO: "Goleiro",
-  ZAGUEIRO: "Zagueiro",
-  MEIO_CAMPISTA: "Meio-Campista",
-  ATACANTE: "Atacante",
-  ARMADOR: "Armador",
-  ALA: "Ala",
-  PIVO: "Pivô",
-  LEVANTADOR: "Levantador",
-  PONTEIRO: "Ponteiro",
-  CENTRAL: "Central",
-  OPOSTO: "Oposto",
-  LIBERO: "Líbero",
-};
-
-function normalizarChavePosicao(valor: string): string {
-  return valor
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\s-]+/g, "_")
-    .toUpperCase();
-}
-
-function formatarPosicao(valor?: string): string {
-  if (!valor) return "";
-  const chave = normalizarChavePosicao(valor);
-  return POSICOES_EXIBICAO[chave] ?? valor;
-}
-
-function posicaoParaApi(valor: string): string {
-  return normalizarChavePosicao(valor);
-}
-
 function normalizarMembro(bruto: Bruto): MembroRacha {
   const notaBruta = pegar(bruto, [
     "ovr",
@@ -399,6 +634,49 @@ function normalizarMembro(bruto: Bruto): MembroRacha {
     pegar(bruto, ["username"]) ??
     (usuarioObj ? pegar(usuarioObj, ["username", "nome"]) : undefined);
 
+  const papelBruto = texto(pegar(bruto, ["papel", "role"]))?.toUpperCase();
+  const papel: "ADMIN" | "PLAYER" | undefined =
+    papelBruto === "ADMIN"
+      ? "ADMIN"
+      : papelBruto === "PLAYER"
+        ? "PLAYER"
+        : undefined;
+
+  const avatarJsonBruto =
+    texto(pegar(bruto, ["avatarJson", "avatar"])) ??
+    (usuarioObj ? texto(pegar(usuarioObj, ["avatarJson", "avatar"])) : undefined);
+
+  const minhaNotaRaw = bruto["minhaNota"];
+  const minhaNota =
+    typeof minhaNotaRaw === "number"
+      ? Number(minhaNotaRaw.toFixed(1))
+      : null;
+
+  const tipoRaw = texto(bruto["meuTipoAvaliacao"])?.toUpperCase();
+  const meuTipoAvaliacao: TipoAvaliacao | null =
+    tipoRaw === "AVANCADA"
+      ? "AVANCADA"
+      : tipoRaw === "GERAL"
+        ? "GERAL"
+        : null;
+
+  const extrairMapaAtributos = (
+    val: unknown
+  ): Partial<Record<AtributoEsporteChave, number>> | undefined => {
+    if (!val || typeof val !== "object" || Array.isArray(val)) return undefined;
+    const out: Partial<Record<AtributoEsporteChave, number>> = {};
+    for (const [k, v] of Object.entries(val as Bruto)) {
+      if (typeof v === "number" && !Number.isNaN(v)) {
+        out[k as AtributoEsporteChave] = Number(v.toFixed(1));
+      }
+    }
+    return out;
+  };
+
+  const meusAtributos = extrairMapaAtributos(bruto["meusAtributos"]) ?? null;
+  const mediaAtributos = extrairMapaAtributos(bruto["mediaAtributos"]) ?? {};
+  const totalAvaliacoes = numero(bruto["totalAvaliacoes"]) ?? 0;
+
   return {
     id: String(pegar(bruto, ["id", "memberId", "membroId", "uuid"]) ?? ""),
     nome:
@@ -406,8 +684,15 @@ function normalizarMembro(bruto: Bruto): MembroRacha {
       "Jogador",
     posicao: formatarPosicao(texto(pegar(bruto, ["posicao", "position"]))),
     notaInicial: notaConvertida,
+    minhaNota,
+    meuTipoAvaliacao,
+    meusAtributos,
+    mediaAtributos,
+    totalAvaliacoes,
     userId: userIdBruto !== undefined ? String(userIdBruto) : undefined,
     username: texto(usernameBruto),
+    papel,
+    avatarJson: avatarJsonBruto ?? null,
   };
 }
 
@@ -435,6 +720,96 @@ export async function obterRacha(token: string, rachaId: string): Promise<Racha>
     }
     throw erro;
   }
+}
+
+export async function obterConviteRacha(
+  rachaId: string,
+  token?: string | null
+): Promise<{ racha: Racha; membros: MembroRacha[] }> {
+  if (token && isDemoToken(token)) {
+    const racha = await obterRacha(token, rachaId);
+    const membros = await listarMembros(token, rachaId);
+    return { racha, membros };
+  }
+
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/convite`,
+    {},
+    token || undefined
+  );
+  const obj = (data && typeof data === "object" ? data : {}) as Bruto;
+  const rachaBruto = (obj["racha"] && typeof obj["racha"] === "object"
+    ? obj["racha"]
+    : obj) as Bruto;
+  const membrosBrutos = Array.isArray(obj["membros"]) ? obj["membros"] : [];
+
+  return {
+    racha: normalizarRacha(rachaBruto),
+    membros: membrosBrutos.map((m) => normalizarMembro(m as Bruto)),
+  };
+}
+
+export async function entrarNoRacha(
+  rachaId: string,
+  token?: string | null,
+  dadosConvidado?: { nome?: string; posicao?: string; avatarJson?: string | null }
+): Promise<MembroRacha> {
+  if (token && isDemoToken(token)) {
+    const membros = obterMembrosDemo(rachaId);
+    const existente = membros.find(
+      (m) =>
+        m.username?.toLowerCase() === DEMO_USERNAME.toLowerCase() ||
+        m.nome.toLowerCase() === DEMO_USERNAME.toLowerCase()
+    );
+    if (existente) {
+      const atualizado: MembroRacha = {
+        ...existente,
+        nome: dadosConvidado?.nome?.trim() || existente.nome,
+        posicao: dadosConvidado?.posicao || existente.posicao,
+        avatarJson:
+          dadosConvidado?.avatarJson !== undefined
+            ? dadosConvidado.avatarJson
+            : existente.avatarJson,
+      };
+      salvarMembrosDemo(
+        rachaId,
+        membros.map((m) => (m.id === existente.id ? atualizado : m))
+      );
+      return atualizado;
+    }
+    const novo: MembroRacha = {
+      id: `demo-user-${Date.now()}`,
+      nome: dadosConvidado?.nome?.trim() || DEMO_USERNAME,
+      posicao: dadosConvidado?.posicao || "Meio-Campista",
+      notaInicial: 4.0,
+      username: DEMO_USERNAME,
+      papel: "ADMIN",
+      avatarJson: dadosConvidado?.avatarJson ?? null,
+    };
+    salvarMembrosDemo(rachaId, [...membros, novo]);
+    return novo;
+  }
+
+  const bodyObj: Record<string, string> = {};
+  if (dadosConvidado?.nome?.trim()) {
+    bodyObj.nome = dadosConvidado.nome.trim();
+  }
+  if (dadosConvidado?.posicao?.trim()) {
+    bodyObj.posicao = posicaoParaApi(dadosConvidado.posicao);
+  }
+  if (dadosConvidado?.avatarJson) {
+    bodyObj.avatarJson = dadosConvidado.avatarJson;
+  }
+
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/entrar`,
+    {
+      method: "POST",
+      body: JSON.stringify(bodyObj),
+    },
+    token || undefined
+  );
+  return normalizarMembro((data ?? {}) as Bruto);
 }
 
 export async function listarMembros(
@@ -501,17 +876,39 @@ export async function atualizarMembro(
 ): Promise<MembroRacha> {
   if (isDemoToken(token)) {
     const atuais = obterMembrosDemo(rachaId);
-    const atualizado: MembroRacha = {
+    let retorno: MembroRacha = {
       id: memberId,
       nome: dados.nome,
       posicao: dados.posicao,
       notaInicial: Number(dados.notaInicial.toFixed(1)),
     };
-    salvarMembrosDemo(
-      rachaId,
-      atuais.map((m) => (m.id === memberId ? { ...m, ...atualizado } : m))
-    );
-    return atualizado;
+    const novaLista = atuais.map((m) => {
+      if (m.id !== memberId) return m;
+      let novaNota = m.notaInicial;
+      let minhaNota = m.minhaNota;
+      if (
+        m.posicao !== dados.posicao &&
+        m.meuTipoAvaliacao === "AVANCADA" &&
+        m.meusAtributos
+      ) {
+        const recalculada = calcularNotaPonderadaLocal(
+          dados.posicao,
+          m.meusAtributos
+        );
+        novaNota = recalculada;
+        minhaNota = recalculada;
+      }
+      retorno = {
+        ...m,
+        nome: dados.nome,
+        posicao: dados.posicao,
+        notaInicial: novaNota,
+        minhaNota,
+      };
+      return retorno;
+    });
+    salvarMembrosDemo(rachaId, novaLista);
+    return retorno;
   }
 
   const data = await apiRequest<unknown>(
@@ -556,55 +953,99 @@ export async function avaliarMembro(
   token: string,
   rachaId: string,
   memberId: string,
-  nota: number
-): Promise<number> {
+  entrada: number | AvaliarMembroPayload
+): Promise<MembroRacha> {
+  const payload: AvaliarMembroPayload =
+    typeof entrada === "number"
+      ? { tipo: "GERAL", nota: entrada }
+      : entrada;
+
   if (isDemoToken(token)) {
     const atuais = obterMembrosDemo(rachaId);
-    let novoOvr = Number(nota.toFixed(1));
+    let resultado: MembroRacha | null = null;
     const atualizados = atuais.map((m) => {
       if (m.id !== memberId) return m;
-      novoOvr = Number(((m.notaInicial + nota) / 2).toFixed(1));
-      return { ...m, notaInicial: novoOvr };
+
+      if (payload.tipo === "AVANCADA") {
+        const notaCalc = calcularNotaPonderadaLocal(
+          m.posicao,
+          payload.atributos
+        );
+        const novoOvr =
+          m.minhaNota != null
+            ? notaCalc
+            : Number(((m.notaInicial + notaCalc) / 2).toFixed(1));
+        resultado = {
+          ...m,
+          notaInicial: novoOvr,
+          minhaNota: notaCalc,
+          meuTipoAvaliacao: "AVANCADA",
+          meusAtributos: { ...payload.atributos },
+          mediaAtributos: { ...payload.atributos },
+          totalAvaliacoes: Math.max(1, m.totalAvaliacoes ?? 1),
+        };
+        return resultado;
+      }
+
+      const notaGeral = Number(payload.nota.toFixed(1));
+      const novoOvr =
+        m.minhaNota != null
+          ? notaGeral
+          : Number(((m.notaInicial + notaGeral) / 2).toFixed(1));
+      resultado = {
+        ...m,
+        notaInicial: novoOvr,
+        minhaNota: notaGeral,
+        meuTipoAvaliacao: "GERAL",
+        meusAtributos: null,
+        mediaAtributos: {},
+        totalAvaliacoes: Math.max(1, m.totalAvaliacoes ?? 1),
+      };
+      return resultado;
     });
+
     salvarMembrosDemo(rachaId, atualizados);
-    return novoOvr;
+    return (
+      resultado ?? {
+        id: memberId,
+        nome: "Jogador",
+        posicao: "Meio-Campista",
+        notaInicial: payload.tipo === "GERAL" ? payload.nota : 4.0,
+      }
+    );
   }
+
+  const body =
+    payload.tipo === "AVANCADA"
+      ? { tipo: "AVANCADA", atributos: payload.atributos }
+      : { nota: payload.nota };
 
   const data = await apiRequest<unknown>(
     `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacao`,
     {
       method: "PUT",
-      body: JSON.stringify({ nota }),
+      body: JSON.stringify(body),
     },
     token
   );
 
-  if (typeof data === "number") {
-    return Number(data.toFixed(1));
-  }
-
   if (data && typeof data === "object") {
-    const obj = data as Bruto;
-    const ovrBruto = pegar(obj, [
-      "ovr",
-      "novaMedia",
-      "mediaAvaliacao",
-      "notaMedia",
-      "notaAtual",
-      "notaInicial",
-      "media",
-      "nota",
-      "rating",
-    ]);
-    if (typeof ovrBruto === "number") {
-      return Number(ovrBruto.toFixed(1));
-    }
-    if (typeof ovrBruto === "string" && !Number.isNaN(Number(ovrBruto))) {
-      return Number(Number(ovrBruto).toFixed(1));
-    }
+    return normalizarMembro(data as Bruto);
   }
 
-  return Number(nota.toFixed(1));
+  const fallbackNota =
+    typeof data === "number"
+      ? Number(data.toFixed(1))
+      : payload.tipo === "GERAL"
+        ? Number(payload.nota.toFixed(1))
+        : 4.0;
+
+  return {
+    id: memberId,
+    nome: "Jogador",
+    posicao: "Meio-Campista",
+    notaInicial: fallbackNota,
+  };
 }
 
 function gerarTimesEquilibradosLocal(
@@ -624,7 +1065,7 @@ function gerarTimesEquilibradosLocal(
     (a, b) => b.notaInicial - a.notaInicial
   );
   const entram = ordenados.slice(0, capacidadeTotal);
-  const deFora = ordenados.slice(capacidadeTotal);
+  const sobra = ordenados.slice(capacidadeTotal);
 
   const buckets: MembroRacha[][] = Array.from({ length: qtdTimes }, () => []);
   entram.forEach((jogador) => {
@@ -653,54 +1094,133 @@ function gerarTimesEquilibradosLocal(
     };
   });
 
+  const deFora: GrupoDeForaAPI | null =
+    sobra.length > 0
+      ? {
+          nome: "De fora",
+          mediaOvr: Number(
+            (
+              sobra.reduce((acc, j) => acc + j.notaInicial, 0) / sobra.length
+            ).toFixed(1)
+          ),
+          jogadores: sobra,
+        }
+      : null;
+
   return { times, deFora };
 }
 
-export async function equilibrarTimes(
-  token: string,
-  rachaId: string,
-  memberIds: string[],
-  jogadoresPorTime: number
-): Promise<ResultadoEquilibrioTimes> {
-  if (isDemoToken(token)) {
-    return gerarTimesEquilibradosLocal(
-      obterMembrosDemo(rachaId),
-      memberIds,
-      jogadoresPorTime
-    );
+const DEMO_ESTADO_PREFIX = "rachaplus:demo:estado:";
+
+function normalizarGrupoDeFora(bruto: unknown): GrupoDeForaAPI | null {
+  if (!bruto) return null;
+
+  if (Array.isArray(bruto)) {
+    const jogadores = bruto.map((j) => normalizarMembro(j as Bruto));
+    if (jogadores.length === 0) return null;
+    const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
+    return {
+      nome: "De fora",
+      mediaOvr: Number((soma / jogadores.length).toFixed(1)),
+      jogadores,
+    };
   }
 
-  let data: unknown;
-  try {
-    data = await apiRequest<unknown>(
-      `/api/v1/rachas/${rachaId}/equilibrar-times`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          memberIds,
-          membrosIds: memberIds,
-          jogadoresIds: memberIds,
-          playerIds: memberIds,
-          jogadoresConfirmadosIds: memberIds,
-          jogadoresPorTime,
-          tamanhoTime: jogadoresPorTime,
-          playersPerTeam: jogadoresPorTime,
-        }),
-      },
-      token
-    );
-  } catch (erro) {
-    if (erro instanceof ApiError && erro.status === 404) {
-      const membros = await listarMembros(token, rachaId);
-      return gerarTimesEquilibradosLocal(membros, memberIds, jogadoresPorTime);
+  if (typeof bruto === "object") {
+    const obj = bruto as Bruto;
+    const lista = Array.isArray(obj["jogadores"])
+      ? (obj["jogadores"] as unknown[])
+      : [];
+    const jogadores = lista.map((j) => normalizarMembro(j as Bruto));
+    if (jogadores.length === 0) return null;
+
+    const mediaBruta = pegar(obj, [
+      "mediaNota",
+      "mediaOvr",
+      "media",
+      "ovrMedio",
+      "avgRating",
+    ]);
+    let mediaOvr =
+      typeof mediaBruta === "number"
+        ? Number(mediaBruta.toFixed(1))
+        : typeof mediaBruta === "string" && !Number.isNaN(Number(mediaBruta))
+          ? Number(Number(mediaBruta).toFixed(1))
+          : 0;
+
+    if (!mediaOvr) {
+      const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
+      mediaOvr = Number((soma / jogadores.length).toFixed(1));
     }
-    throw erro;
+
+    return {
+      nome: texto(pegar(obj, ["nome", "name", "titulo"])) ?? "De fora",
+      mediaOvr,
+      jogadores,
+    };
   }
 
-  const obj = (data && typeof data === "object" ? data : {}) as Bruto;
+  return null;
+}
+
+function obterEstadoDemo(rachaId: string): EstadoRachaAPI {
+  const vazio: EstadoRachaAPI = {
+    status: "ABERTO",
+    servidorAgoraEpochMs: Date.now(),
+    times: [],
+    deFora: null,
+    partidaAtual: null,
+    partidas: [],
+  };
+  if (typeof window === "undefined") return vazio;
+  try {
+    const salvo = localStorage.getItem(`${DEMO_ESTADO_PREFIX}${rachaId}`);
+    if (salvo) {
+      const parsed = JSON.parse(salvo) as EstadoRachaAPI & {
+        deFora?: unknown;
+      };
+      return {
+        ...parsed,
+        deFora: normalizarGrupoDeFora(parsed.deFora),
+        servidorAgoraEpochMs: Date.now(),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return vazio;
+}
+
+function salvarEstadoDemo(rachaId: string, estado: EstadoRachaAPI) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(
+    `${DEMO_ESTADO_PREFIX}${rachaId}`,
+    JSON.stringify(estado)
+  );
+  const rachas = obterRachasDemo().map((r) =>
+    r.id === rachaId ? { ...r, status: estado.status } : r
+  );
+  salvarRachasDemo(rachas);
+}
+
+function normalizarEstadoRacha(data: unknown): EstadoRachaAPI {
+  const raiz = (data && typeof data === "object" ? data : {}) as Bruto;
+  const estadoObj = (
+    raiz["estadoJogo"] && typeof raiz["estadoJogo"] === "object"
+      ? raiz["estadoJogo"]
+      : raiz
+  ) as Bruto;
+
+  const statusRaw = texto(pegar(raiz, ["status"]))?.toUpperCase();
+  const status: StatusRacha =
+    statusRaw === "FINALIZADO"
+      ? "FINALIZADO"
+      : statusRaw === "EM_ANDAMENTO"
+        ? "EM_ANDAMENTO"
+        : "ABERTO";
 
   const timesBrutos =
-    pegar(obj, ["times", "teams", "equipes"]) ??
+    pegar(estadoObj, ["times", "teams", "equipes"]) ??
     (Array.isArray(data) ? data : []);
   const listaTimes = Array.isArray(timesBrutos) ? timesBrutos : [];
 
@@ -740,20 +1260,407 @@ export async function equilibrarTimes(
     };
   });
 
-  const deForaBruto =
-    pegar(obj, [
-      "deFora",
-      "reservas",
-      "sobra",
-      "excedentes",
-      "jogadoresDeFora",
-      "semTime",
-      "bench",
-      "out",
-    ]) ?? [];
-  const deFora = Array.isArray(deForaBruto)
-    ? deForaBruto.map((j) => normalizarMembro(j as Bruto))
-    : [];
+  const deForaBruto = pegar(estadoObj, [
+    "deFora",
+    "reservas",
+    "sobra",
+    "excedentes",
+    "jogadoresDeFora",
+    "semTime",
+    "bench",
+    "out",
+  ]);
+  const deFora = normalizarGrupoDeFora(deForaBruto);
 
-  return { times, deFora };
+  let partidaAtual: PartidaAtivaAPI | null = null;
+  if (
+    estadoObj["partidaAtual"] &&
+    typeof estadoObj["partidaAtual"] === "object"
+  ) {
+    const p = estadoObj["partidaAtual"] as Bruto;
+    if (p["ativa"] === true) {
+      const faseRaw = texto(p["fase"])?.toUpperCase();
+      partidaAtual = {
+        ativa: true,
+        fase:
+          faseRaw === "INTERVALO"
+            ? "INTERVALO"
+            : faseRaw === "PAUSADO"
+              ? "PAUSADO"
+              : "EM_JOGO",
+        timeAId: numero(p["timeAId"]) ?? 1,
+        timeANome: texto(p["timeANome"]) ?? "Time 1",
+        placarA: numero(p["placarA"]) ?? 0,
+        timeBId: numero(p["timeBId"]) ?? 2,
+        timeBNome: texto(p["timeBNome"]) ?? "Time 2",
+        placarB: numero(p["placarB"]) ?? 0,
+        duracaoMinutos: numero(p["duracaoMinutos"]) ?? 10,
+        intervaloMinutos: numero(p["intervaloMinutos"]) ?? 2,
+        segundosRestantes: numero(p["segundosRestantes"]) ?? 600,
+        rodando: Boolean(p["rodando"]),
+        atualizadoEmEpochMs: numero(p["atualizadoEmEpochMs"]) ?? Date.now(),
+        metaPontos: numero(p["metaPontos"]) ?? 0,
+        melhorDeSets: numero(p["melhorDeSets"]) ?? 0,
+        setsA: numero(p["setsA"]) ?? 0,
+        setsB: numero(p["setsB"]) ?? 0,
+        usarCronometro:
+          typeof p["usarCronometro"] === "boolean"
+            ? p["usarCronometro"]
+            : true,
+      };
+    }
+  }
+
+  const partidasBrutas = Array.isArray(raiz["partidas"])
+    ? (raiz["partidas"] as Bruto[])
+    : [];
+  const partidas: PartidaHistoricoAPI[] = partidasBrutas.map((item, idx) => ({
+    id: String(pegar(item, ["id"]) ?? idx + 1),
+    timeANome: texto(pegar(item, ["timeANome"])) ?? "Time 1",
+    timeBNome: texto(pegar(item, ["timeBNome"])) ?? "Time 2",
+    placarTimeA: numero(pegar(item, ["placarTimeA", "placarA"])) ?? 0,
+    placarTimeB: numero(pegar(item, ["placarTimeB", "placarB"])) ?? 0,
+    detalhePlacar: texto(pegar(item, ["detalhePlacar"])),
+    dataPartida: texto(pegar(item, ["dataPartida"])),
+  }));
+
+  return {
+    status,
+    servidorAgoraEpochMs:
+      numero(pegar(raiz, ["servidorAgoraEpochMs"])) ?? Date.now(),
+    formato: texto(pegar(estadoObj, ["formato"])),
+    times,
+    deFora,
+    partidaAtual,
+    partidas,
+  };
+}
+
+export async function obterEstadoRacha(
+  rachaId: string,
+  token?: string | null
+): Promise<EstadoRachaAPI> {
+  if (token && isDemoToken(token)) {
+    return obterEstadoDemo(rachaId);
+  }
+
+  try {
+    const data = await apiRequest<unknown>(
+      `/api/v1/rachas/${rachaId}/estado`,
+      {},
+      token || undefined
+    );
+    return normalizarEstadoRacha(data);
+  } catch (erro) {
+    if (erro instanceof ApiError && erro.status === 404) {
+      return {
+        status: "ABERTO",
+        servidorAgoraEpochMs: Date.now(),
+        times: [],
+        deFora: null,
+        partidaAtual: null,
+        partidas: [],
+      };
+    }
+    throw erro;
+  }
+}
+
+export async function equilibrarTimes(
+  token: string,
+  rachaId: string,
+  memberIds: string[],
+  jogadoresPorTime: number,
+  formato?: string
+): Promise<ResultadoEquilibrioTimes> {
+  if (isDemoToken(token)) {
+    const resultado = gerarTimesEquilibradosLocal(
+      obterMembrosDemo(rachaId),
+      memberIds,
+      jogadoresPorTime
+    );
+    const atual = obterEstadoDemo(rachaId);
+    salvarEstadoDemo(rachaId, {
+      ...atual,
+      formato: formato ?? `${jogadoresPorTime}x${jogadoresPorTime}`,
+      times: resultado.times,
+      deFora: resultado.deFora,
+    });
+    return resultado;
+  }
+
+  let data: unknown;
+  try {
+    data = await apiRequest<unknown>(
+      `/api/v1/rachas/${rachaId}/equilibrar-times`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          jogadoresConfirmadosIds: memberIds,
+          jogadoresPorTime,
+        }),
+      },
+      token
+    );
+  } catch (erro) {
+    if (erro instanceof ApiError && erro.status === 404) {
+      const membros = await listarMembros(token, rachaId);
+      return gerarTimesEquilibradosLocal(membros, memberIds, jogadoresPorTime);
+    }
+    throw erro;
+  }
+
+  const estado = normalizarEstadoRacha(data);
+  return { times: estado.times, deFora: estado.deFora };
+}
+
+export async function iniciarPartidaRacha(
+  token: string,
+  rachaId: string,
+  dados: {
+    timeAId: number;
+    timeBId: number;
+    duracaoMinutos: number;
+    intervaloMinutos: number;
+    metaPontos?: number;
+    melhorDeSets?: number;
+    usarCronometro?: boolean;
+  }
+): Promise<EstadoRachaAPI> {
+  if (isDemoToken(token)) {
+    const atual = obterEstadoDemo(rachaId);
+    const tA = atual.times.find((t) => t.id === dados.timeAId) ?? atual.times[0];
+    const tB = atual.times.find((t) => t.id === dados.timeBId) ?? atual.times[1];
+    const usaCron = dados.usarCronometro ?? true;
+    const novo: EstadoRachaAPI = {
+      ...atual,
+      status: "EM_ANDAMENTO",
+      servidorAgoraEpochMs: Date.now(),
+      partidaAtual: {
+        ativa: true,
+        fase: "EM_JOGO",
+        timeAId: tA?.id ?? 1,
+        timeANome: tA?.nome ?? "Time 1",
+        placarA: 0,
+        timeBId: tB?.id ?? 2,
+        timeBNome: tB?.nome ?? "Time 2",
+        placarB: 0,
+        duracaoMinutos: dados.duracaoMinutos,
+        intervaloMinutos: dados.intervaloMinutos,
+        segundosRestantes: dados.duracaoMinutos * 60,
+        rodando: usaCron,
+        atualizadoEmEpochMs: Date.now(),
+        metaPontos: dados.metaPontos ?? 0,
+        melhorDeSets: dados.melhorDeSets ?? 0,
+        setsA: 0,
+        setsB: 0,
+        usarCronometro: usaCron,
+      },
+    };
+    salvarEstadoDemo(rachaId, novo);
+    return novo;
+  }
+
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/partida/iniciar`,
+    {
+      method: "POST",
+      body: JSON.stringify(dados),
+    },
+    token
+  );
+  return normalizarEstadoRacha(data);
+}
+
+export async function executarAcaoPartidaRacha(
+  token: string,
+  rachaId: string,
+  dados: {
+    acao:
+      | "PLACAR"
+      | "FECHAR_SET"
+      | "PAUSAR"
+      | "RETOMAR"
+      | "INTERVALO"
+      | "RETOMAR_DO_INTERVALO"
+      | "ENCERRAR_PARTIDA";
+    placarA?: number;
+    placarB?: number;
+  }
+): Promise<EstadoRachaAPI> {
+  if (isDemoToken(token)) {
+    const atual = obterEstadoDemo(rachaId);
+    const p = atual.partidaAtual;
+    if (!p) return atual;
+    const rachaInfo = obterRachasDemo().find((r) => r.id === rachaId);
+    const espLower = (rachaInfo?.esporte ?? "").toLowerCase();
+    const ehVolei = espLower.includes("vol");
+    const ehBasquete = espLower.includes("basq");
+
+    const agora = Date.now();
+    const decorrido = p.rodando
+      ? Math.max(0, Math.floor((agora - p.atualizadoEmEpochMs) / 1000))
+      : 0;
+    const restantes = Math.max(0, p.segundosRestantes - decorrido);
+
+    let novaPartida: PartidaAtivaAPI | null = p;
+    const partidas = [...atual.partidas];
+
+    switch (dados.acao) {
+      case "PLACAR":
+        novaPartida = {
+          ...p,
+          placarA: Math.max(0, dados.placarA ?? p.placarA),
+          placarB: Math.max(0, dados.placarB ?? p.placarB),
+          segundosRestantes: restantes,
+          atualizadoEmEpochMs: agora,
+        };
+        break;
+      case "FECHAR_SET": {
+        if (p.placarA === p.placarB) break;
+        const novoSetsA = p.placarA > p.placarB ? (p.setsA ?? 0) + 1 : (p.setsA ?? 0);
+        const novoSetsB = p.placarB > p.placarA ? (p.setsB ?? 0) + 1 : (p.setsB ?? 0);
+        const melhorDe = p.melhorDeSets ?? 1;
+        const setsNecessarios = melhorDe > 1 ? Math.floor(melhorDe / 2) + 1 : 1;
+
+        if (novoSetsA >= setsNecessarios || novoSetsB >= setsNecessarios) {
+          partidas.push({
+            id: `p-${agora}`,
+            timeANome: p.timeANome,
+            timeBNome: p.timeBNome,
+            placarTimeA: melhorDe > 1 ? novoSetsA : p.placarA,
+            placarTimeB: melhorDe > 1 ? novoSetsB : p.placarB,
+            detalhePlacar: melhorDe > 1 ? "Sets" : "Pts (Set)",
+            dataPartida: new Date().toISOString(),
+          });
+          novaPartida = null;
+        } else {
+          novaPartida = {
+            ...p,
+            placarA: 0,
+            placarB: 0,
+            setsA: novoSetsA,
+            setsB: novoSetsB,
+            segundosRestantes: restantes,
+            atualizadoEmEpochMs: agora,
+          };
+        }
+        break;
+      }
+      case "PAUSAR":
+        novaPartida = {
+          ...p,
+          fase: "PAUSADO",
+          segundosRestantes: restantes,
+          rodando: false,
+          atualizadoEmEpochMs: agora,
+        };
+        break;
+      case "RETOMAR":
+        novaPartida = {
+          ...p,
+          fase: "EM_JOGO",
+          segundosRestantes: restantes > 0 ? restantes : p.duracaoMinutos * 60,
+          rodando: p.usarCronometro ?? true,
+          atualizadoEmEpochMs: agora,
+        };
+        break;
+      case "INTERVALO":
+        novaPartida = {
+          ...p,
+          fase: "INTERVALO",
+          segundosRestantes: Math.max(60, p.intervaloMinutos * 60),
+          rodando: true,
+          atualizadoEmEpochMs: agora,
+        };
+        break;
+      case "RETOMAR_DO_INTERVALO":
+        novaPartida = {
+          ...p,
+          fase: "EM_JOGO",
+          segundosRestantes: p.duracaoMinutos * 60,
+          rodando: p.usarCronometro ?? true,
+          atualizadoEmEpochMs: agora,
+        };
+        break;
+      case "ENCERRAR_PARTIDA": {
+        const setsA = p.setsA ?? 0;
+        const setsB = p.setsB ?? 0;
+        const melhorDe = p.melhorDeSets ?? 0;
+        const usaSets = ehVolei && melhorDe > 1 && (setsA > 0 || setsB > 0);
+        partidas.push({
+          id: `p-${agora}`,
+          timeANome: p.timeANome,
+          timeBNome: p.timeBNome,
+          placarTimeA: usaSets ? setsA : p.placarA,
+          placarTimeB: usaSets ? setsB : p.placarB,
+          detalhePlacar: usaSets
+            ? "Sets"
+            : ehVolei
+              ? "Pts (Set)"
+              : ehBasquete
+                ? "Pts"
+                : "Gols",
+          dataPartida: new Date().toISOString(),
+        });
+        novaPartida = null;
+        break;
+      }
+    }
+
+    const novo: EstadoRachaAPI = {
+      ...atual,
+      servidorAgoraEpochMs: agora,
+      partidaAtual: novaPartida,
+      partidas,
+    };
+    salvarEstadoDemo(rachaId, novo);
+    return novo;
+  }
+
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/partida/acao`,
+    {
+      method: "PUT",
+      body: JSON.stringify(dados),
+    },
+    token
+  );
+  return normalizarEstadoRacha(data);
+}
+
+export async function finalizarRachaAPI(
+  token: string,
+  rachaId: string
+): Promise<EstadoRachaAPI> {
+  if (isDemoToken(token)) {
+    const atual = obterEstadoDemo(rachaId);
+    const partidas = [...atual.partidas];
+    if (atual.partidaAtual?.ativa) {
+      partidas.push({
+        id: `p-${Date.now()}`,
+        timeANome: atual.partidaAtual.timeANome,
+        timeBNome: atual.partidaAtual.timeBNome,
+        placarTimeA: atual.partidaAtual.placarA,
+        placarTimeB: atual.partidaAtual.placarB,
+        dataPartida: new Date().toISOString(),
+      });
+    }
+    const novo: EstadoRachaAPI = {
+      ...atual,
+      status: "FINALIZADO",
+      servidorAgoraEpochMs: Date.now(),
+      partidaAtual: null,
+      partidas,
+    };
+    salvarEstadoDemo(rachaId, novo);
+    return novo;
+  }
+
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/finalizar`,
+    { method: "POST" },
+    token
+  );
+  return normalizarEstadoRacha(data);
 }

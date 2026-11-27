@@ -13,6 +13,7 @@ import {
   setToken,
   setUsername,
 } from "../../services/tokenService";
+import { consumirRetornoPosAuth } from "../../services/conviteService";
 import styles from "./page.module.css";
 
 export default function LoginPage() {
@@ -23,12 +24,16 @@ export default function LoginPage() {
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
+  function getRedirectTarget(): string {
+    return consumirRetornoPosAuth() ?? "/menu";
+  }
+
   function handleDemoLogin() {
     setEmail(DEMO_EMAIL);
     setSenha(DEMO_PASSWORD);
     setToken(DEMO_TOKEN);
     setUsername(DEMO_USERNAME);
-    router.push("/menu");
+    router.push(getRedirectTarget());
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -63,7 +68,7 @@ export default function LoginPage() {
       if (username) {
         setUsername(username);
       }
-      router.push("/menu");
+      router.push(getRedirectTarget());
     } catch (falha) {
       setErro(
         falha instanceof Error

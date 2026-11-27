@@ -1,0 +1,591 @@
+.page {
+  min-height: 100vh;
+  background-color: #0b0e0b;
+  color: #f3f4f6;
+  padding: 1.5rem 2rem 5.5rem;
+}
+
+.container {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  background-color: #162418;
+  border: 1px solid #34d35a;
+  color: #ffffff;
+  padding: 0.85rem 1.25rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  z-index: 1200;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Top Header ── */
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.topLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.backBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background-color: #141914;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.backBtn:hover {
+  background-color: #1c241c;
+  color: #ffffff;
+}
+
+.pageTitle {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.pageSubtitle {
+  font-size: 0.85rem;
+  color: #8b968b;
+  margin: 0.15rem 0 0;
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btnRandomize {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background-color: #141914;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e5e7eb;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.65rem 1.1rem;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btnRandomize:hover {
+  background-color: #1d251d;
+  border-color: rgba(52, 211, 90, 0.4);
+  color: #ffffff;
+}
+
+.btnSave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: #2fd058;
+  border: none;
+  color: #08120a;
+  font-size: 0.9rem;
+  font-weight: 800;
+  padding: 0.68rem 1.25rem;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btnSave:hover:not(:disabled) {
+  background-color: #22c55e;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(47, 208, 88, 0.28);
+}
+
+.btnSave:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Identity Banner ── */
+.identityBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: linear-gradient(90deg, #132517 0%, #101d13 100%);
+  border: 1px solid rgba(52, 211, 90, 0.24);
+  border-radius: 16px;
+  padding: 1.05rem 1.4rem;
+}
+
+.identityLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.identityOverline {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #8ca38f;
+}
+
+.identityMainRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.greenDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #34d35a;
+}
+
+.identityDotSep {
+  color: #6b7280;
+}
+
+.identityShirt {
+  color: #34d35a;
+  font-weight: 800;
+}
+
+.sportRolePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background-color: rgba(11, 16, 12, 0.65);
+  border: 1px solid rgba(52, 211, 90, 0.3);
+  border-radius: 999px;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+/* ── Main 2-Column Studio Grid ── */
+.studioGrid {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .page {
+    padding: 1rem 1rem 6rem;
+  }
+
+  .studioGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .desktopSaveBtn {
+    display: none;
+  }
+}
+
+.panelCard {
+  background-color: #121612;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panelTitle {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+}
+
+.panelSubtitle {
+  font-size: 0.82rem;
+  color: #8b968b;
+  margin: 0.2rem 0 0;
+}
+
+.livePill {
+  background-color: rgba(52, 211, 90, 0.13);
+  border: 1px solid rgba(52, 211, 90, 0.32);
+  color: #4ade80;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ── Preview Stage Box ── */
+.stageCard {
+  background-color: #0d100d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1.65rem 1.25rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.35rem;
+}
+
+.stageFooter {
+  width: 100%;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.stagePlayerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.stageCheckCircle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #2fd058;
+  color: #071209;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.stagePlayerText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.stageNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.stageName {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.youBadge {
+  background-color: rgba(52, 211, 90, 0.18);
+  color: #4ade80;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.stageMeta {
+  font-size: 0.76rem;
+  color: #8b968b;
+}
+
+.stageNumberTag {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #f59e0b;
+}
+
+/* ── Identity Inputs ── */
+.identityInputsRow {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 0.75rem;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fieldLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #d1d5db;
+}
+
+.textInput {
+  width: 100%;
+  background-color: #0c0f0c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 0.68rem 0.85rem;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.textInput:focus {
+  border-color: #34d35a;
+}
+
+.shirtInputWrap {
+  display: flex;
+  align-items: center;
+  background-color: #0c0f0c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 0 0.75rem;
+}
+
+.shirtHash {
+  color: #6b7280;
+  font-weight: 800;
+  margin-right: 0.35rem;
+}
+
+.shirtInput {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.68rem 0;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  outline: none;
+}
+
+.sportChipsRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .sportChipsRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sportChipBtn {
+  background-color: #0e120e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 0.55rem 0.4rem;
+  color: #9ca3af;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sportChipBtn:hover {
+  color: #ffffff;
+  border-color: rgba(52, 211, 90, 0.35);
+}
+
+.sportChipActive {
+  background-color: rgba(47, 208, 88, 0.14);
+  border-color: #2fd058;
+  color: #4ade80;
+}
+
+/* ── Studio Tabs & Trait Controls ── */
+.tabsBar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  background-color: #0c0f0c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.32rem;
+}
+
+.tabBtn {
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  padding: 0.6rem 0.5rem;
+  color: #9ca3af;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tabBtn:hover {
+  color: #ffffff;
+}
+
+.tabBtnActive {
+  background-color: #2fd058;
+  color: #071209;
+  font-weight: 800;
+}
+
+.traitSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.traitTitle {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+.swatchesRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.swatchBtn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.swatchBtn:hover {
+  transform: scale(1.06);
+}
+
+.swatchBtnActive {
+  border-color: #2fd058;
+  box-shadow: 0 0 0 3px rgba(47, 208, 88, 0.25);
+}
+
+.optionsGrid4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.65rem;
+}
+
+.optionsGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .optionsGrid4,
+  .optionsGrid3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.optionCardBtn {
+  background-color: #0e120e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 0.9rem 0.65rem;
+  color: #d1d5db;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.optionCardBtn:hover {
+  border-color: rgba(52, 211, 90, 0.4);
+  color: #ffffff;
+}
+
+.optionCardActive {
+  background-color: rgba(47, 208, 88, 0.12);
+  border-color: #2fd058;
+  color: #ffffff;
+}
+
+.optionEmoji {
+  font-size: 1.15rem;
+  color: #4ade80;
+}
+
+.mobileStickyBar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .mobileStickyBar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.85rem 1rem;
+    background: rgba(11, 14, 11, 0.94);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 900;
+  }
+
+  .mobileStickyBar .btnSave {
+    width: 100%;
+    padding: 0.85rem;
+    font-size: 0.98rem;
+  }
+}

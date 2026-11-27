@@ -1,8 +1,8 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(4px);
+  background-color: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11,20 +11,22 @@
 }
 
 .modalContent {
-  background-color: #141714;
+  background-color: #111611;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 1.75rem;
+  border-radius: 18px;
+  padding: 1.45rem 1.5rem;
   width: 100%;
-  max-width: 420px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-  animation: modalIn 0.22s ease-out;
+  max-width: 470px;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+  animation: modalIn 0.2s ease-out;
 }
 
 @keyframes modalIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
@@ -34,24 +36,34 @@
 
 .header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 1.25rem;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
 .title {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 800;
   color: #ffffff;
   margin: 0;
+}
+
+.subtitle {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  color: #8a9a8c;
+  font-weight: 500;
 }
 
 .closeBtn {
   background: transparent;
   border: none;
   color: #9ca3af;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   cursor: pointer;
+  padding: 0.2rem;
 }
 
 .closeBtn:hover {
@@ -62,70 +74,110 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  background-color: #1a1f1a;
+  background-color: #161c16;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background-color: #252a25;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 1.05rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid rgba(52, 211, 90, 0.25);
+  padding: 0.75rem 0.95rem;
+  margin-bottom: 0.95rem;
 }
 
 .playerMeta {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
   flex: 1;
 }
 
 .playerName {
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: #ffffff;
 }
 
 .playerPos {
-  font-size: 0.8rem;
-  color: #9ca3af;
+  font-size: 0.78rem;
+  color: #93a495;
+  font-weight: 600;
+}
+
+.ovrBadgeGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.14rem;
+}
+
+.evalCountText {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #93a495;
 }
 
 .currentOvr {
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.98rem;
+  font-weight: 800;
   color: #facc15;
+}
+
+/* Segmented Mode Tabs */
+.modeSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  background-color: #0c100c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 4px;
+  margin-bottom: 1rem;
+}
+
+.modeTab {
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modeTab:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+.modeTabActive {
+  background-color: #2fd058;
+  color: #08120a;
+  font-weight: 800;
+}
+
+.modeTabActive:hover:not(:disabled) {
+  color: #08120a;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.05rem;
 }
 
+/* Geral Mode */
 .ratingBox {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  background-color: #101310;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 0.7rem;
+  background-color: #151b15;
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 12px;
-  padding: 1.15rem 1rem;
+  padding: 1.15rem 1rem 1rem;
 }
 
 .ratingValueDisplay {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 2rem;
   font-weight: 900;
   color: #facc15;
@@ -135,12 +187,12 @@
 .starsPreview {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .rangeInput {
   width: 100%;
-  accent-color: #facc15;
+  accent-color: #2fd058;
   cursor: pointer;
 }
 
@@ -148,14 +200,150 @@
   display: flex;
   justify-content: space-between;
   width: 100%;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: #6b7280;
+}
+
+.modeCaption {
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  color: #88988a;
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* Advanced Mode */
+.advancedWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.archetypePreviewBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: linear-gradient(
+    90deg,
+    rgba(24, 72, 36, 0.5) 0%,
+    rgba(18, 42, 23, 0.38) 100%
+  );
+  border: 1px solid rgba(47, 208, 88, 0.35);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.archetypePreviewLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.archetypeLabel {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #86efac;
+}
+
+.archetypeSub {
+  font-size: 0.72rem;
+  color: #9eb0a0;
+}
+
+.archetypeOvrValue {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #38e065;
+  white-space: nowrap;
+}
+
+.attributesList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.attrRow {
+  background-color: #151b15;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.attrRowZero {
+  opacity: 0.62;
+}
+
+.attrHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.attrTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.attrName {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f3f7f3;
+}
+
+.weightPill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #b4c2b6;
+}
+
+.weightPillHigh {
+  background-color: rgba(47, 208, 88, 0.16);
+  border: 1px solid rgba(47, 208, 88, 0.35);
+  color: #4ade80;
+}
+
+.weightPillZero {
+  background-color: rgba(156, 163, 175, 0.1);
+  color: #9ca3af;
+}
+
+.communityAvg {
+  font-size: 0.68rem;
+  color: #9ca3af;
+}
+
+.attrScoreValue {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #facc15;
+  white-space: nowrap;
+}
+
+.attrRange {
+  width: 100%;
+  accent-color: #2fd058;
+  cursor: pointer;
+  margin: 0;
 }
 
 .errorBox {
   width: 100%;
   padding: 10px 12px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: #f87171;
   background: rgba(248, 113, 113, 0.1);
   border: 1px solid rgba(248, 113, 113, 0.3);
@@ -167,40 +355,40 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .btnSecondary {
-  background-color: #1e231e;
+  background-color: #1c221c;
   color: #e5e7eb;
   font-size: 0.85rem;
   font-weight: 600;
   padding: 0.6rem 1rem;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .btnSecondary:hover:not(:disabled) {
-  background-color: #283028;
+  background-color: #262e26;
   color: #ffffff;
 }
 
 .btnPrimary {
-  background-color: #34d35a;
-  color: #0a0c0a;
-  font-size: 0.9rem;
-  font-weight: 700;
+  background-color: #2fd058;
+  color: #08120a;
+  font-size: 0.88rem;
+  font-weight: 800;
   padding: 0.6rem 1.2rem;
-  border-radius: 8px;
+  border-radius: 9px;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background-color: #22c55e;
+  background-color: #24b84a;
 }
 
 .btnPrimary:disabled,
@@ -208,4 +396,3 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
-

@@ -61,6 +61,32 @@
   gap: 12px;
 }
 
+.avatarNavBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  text-decoration: none;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.avatarNavBtn:hover {
+  border-color: var(--color-green);
+  background: rgba(52, 211, 90, 0.08);
+}
+
+.avatarEditPill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-green);
+  background: rgba(52, 211, 90, 0.14);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
 .avatar {
   width: 32px;
   height: 32px;
@@ -304,6 +330,18 @@
   letter-spacing: 0.4px;
   color: var(--color-green);
   background: rgba(52, 211, 90, 0.12);
+  border-radius: 999px;
+}
+
+.finishedBadge {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #e9d5ff;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.32);
   border-radius: 999px;
 }
 

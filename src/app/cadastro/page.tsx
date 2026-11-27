@@ -13,6 +13,7 @@ import {
   DEMO_TOKEN,
   DEMO_USERNAME,
 } from "../../services/tokenService";
+import { consumirRetornoPosAuth } from "../../services/conviteService";
 import styles from "./page.module.css";
 
 interface FormData {
@@ -148,17 +149,21 @@ export default function CadastroPage() {
       if (userToSave) {
         setUsername(userToSave);
       }
-      router.push("/menu");
+      router.push(getRedirectTarget());
     } catch {
       // Conta criada, mas o login automático falhou: segue para o login manual
       router.push("/login");
     }
   }
 
+  function getRedirectTarget(): string {
+    return consumirRetornoPosAuth() ?? "/menu";
+  }
+
   function handleDemoLogin() {
     setToken(DEMO_TOKEN);
     setUsername(DEMO_USERNAME);
-    router.push("/menu");
+    router.push(getRedirectTarget());
   }
 
   return (

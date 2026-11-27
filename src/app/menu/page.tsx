@@ -7,6 +7,8 @@ import { getToken, clearToken, getUsername, setUsername } from "../../services/t
 import { ApiError } from "../../services/apiClient";
 import { getCurrentUser } from "../../services/userService";
 import { listarRachas, criarRacha, type Racha } from "../../services/rachaService";
+import AvatarSvg from "../../components/AvatarSvg/AvatarSvg";
+import { obterAvatarLocal, parseAvatarJson, type AvatarConfig } from "../../utils/avatar";
 import styles from "./page.module.css";
 
 type RachaComData = Racha & { data: string };
@@ -118,6 +120,7 @@ export default function MenuPage() {
   const router = useRouter();
   const [verificandoSessao, setVerificandoSessao] = useState(true);
   const [nomeUsuario, setNomeUsuario] = useState(() => getUsername() ?? "");
+  const [meuAvatar, setMeuAvatar] = useState<AvatarConfig | null>(null);
 
   const [rachas, setRachas] = useState<Racha[]>([]);
   const [carregandoRachas, setCarregandoRachas] = useState(true);
@@ -158,6 +161,8 @@ export default function MenuPage() {
 
     let cancelado = false;
 
+    setMeuAvatar(obterAvatarLocal());
+
     getCurrentUser(token)
       .then((usuario) => {
         if (cancelado) return;
@@ -165,6 +170,10 @@ export default function MenuPage() {
         if (nomeExibicao) {
           setNomeUsuario(nomeExibicao);
           setUsername(nomeExibicao);
+        }
+        const avatarRemoto = parseAvatarJson(usuario.avatarJson);
+        if (avatarRemoto) {
+          setMeuAvatar(avatarRemoto);
         }
         setVerificandoSessao(false);
       })
@@ -397,10 +406,22 @@ export default function MenuPage() {
           </Link>
 
           <div className={styles.userArea}>
-            <div className={styles.avatar} aria-hidden="true">
-              {getIniciais(nomeUsuario) || "?"}
-            </div>
-            <span className={styles.userName}>{nomeUsuario}</span>
+            <Link
+              href="/avatar"
+              className={styles.avatarNavBtn}
+              id="menu-criar-avatar-link"
+              title="Criar ou personalizar seu Avatar"
+            >
+              {meuAvatar ? (
+                <AvatarSvg config={meuAvatar} size={30} showNumber={false} />
+              ) : (
+                <div className={styles.avatar} aria-hidden="true">
+                  {getIniciais(nomeUsuario) || "?"}
+                </div>
+              )}
+              <span className={styles.userName}>{nomeUsuario}</span>
+              <span className={styles.avatarEditPill}>Avatar</span>
+            </Link>
             <button
               type="button"
               id="menu-logout-btn"
@@ -542,6 +563,9 @@ export default function MenuPage() {
               <Link href={`/racha?id=${racha.id}`} key={racha.id} className={styles.card} id={`racha-card-${racha.id}`}>
                 <div className={styles.cardHeader}>
                   <span className={styles.sportBadge}>{racha.esporte}</span>
+                  {racha.status === "FINALIZADO" && (
+                    <span className={styles.finishedBadge}>Histórico</span>
+                  )}
                 </div>
 
                 <h3 className={styles.cardTitle}>{racha.nome}</h3>

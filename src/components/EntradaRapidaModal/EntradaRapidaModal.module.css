@@ -1,0 +1,286 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: 1rem;
+}
+
+.modal {
+  background: linear-gradient(180deg, #131813 0%, #0e120e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  width: 100%;
+  max-width: 430px;
+  padding: 1.4rem;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.headerTopTags {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.rachaTag {
+  background-color: rgba(47, 208, 88, 0.14);
+  border: 1px solid rgba(47, 208, 88, 0.32);
+  color: #4ade80;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.formatTag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #9ca3af;
+}
+
+.rachaTitle {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.countPill {
+  background-color: rgba(47, 208, 88, 0.14);
+  border: 1px solid rgba(47, 208, 88, 0.3);
+  color: #4ade80;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.closeBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeBtn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Seu Avatar Card (idêntico à Entrada Rápida Mobile!) ── */
+.avatarBox {
+  background-color: #151b15;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1rem 1.1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.95rem;
+}
+
+.avatarBoxTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.avatarBoxLabel {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.avatarBoxBtns {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.smallOutlineBtn {
+  background-color: #0f130f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #d1d5db;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.32rem 0.65rem;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.smallOutlineBtn:hover {
+  border-color: rgba(47, 208, 88, 0.45);
+  color: #ffffff;
+}
+
+.quickSwatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+.quickColorDot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.quickColorDotActive {
+  border-color: #ffffff;
+  transform: scale(1.12);
+}
+
+.inputsRow {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 0.65rem;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+.input {
+  width: 100%;
+  background-color: #0c0f0c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 0.68rem 0.8rem;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.input:focus {
+  border-color: #2fd058;
+}
+
+.inputCenter {
+  text-align: center;
+  font-weight: 800;
+}
+
+.positionsWrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.posPill {
+  background-color: #141914;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #9ca3af;
+  border-radius: 999px;
+  padding: 0.42rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.posPill:hover {
+  color: #ffffff;
+}
+
+.posPillActive {
+  background-color: rgba(47, 208, 88, 0.15);
+  border-color: #2fd058;
+  color: #4ade80;
+}
+
+.guestHint {
+  background-color: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.25);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.78rem;
+  color: #e5e7eb;
+  line-height: 1.4;
+}
+
+.guestLoginLink {
+  color: #4ade80;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.errorMsg {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background-color: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #f87171;
+  font-size: 0.82rem;
+}
+
+.ctaBtn {
+  width: 100%;
+  background-color: #2fd058;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1.2rem;
+  color: #071209;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ctaBtn:hover:not(:disabled) {
+  background-color: #22c55e;
+}
+
+.ctaBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
