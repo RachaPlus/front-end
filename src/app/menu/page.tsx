@@ -199,6 +199,8 @@ export default function MenuPage() {
   const [criarAberto, setCriarAberto] = useState(false);
   const [nomeRacha, setNomeRacha] = useState("");
   const [descricaoRacha, setDescricaoRacha] = useState("");
+  const [dataRacha, setDataRacha] = useState("");
+  const [horarioRacha, setHorarioRacha] = useState("");
   const [esporteSelecionado, setEsporteSelecionado] = useState("");
   const [erroNome, setErroNome] = useState("");
   const [erroEsporte, setErroEsporte] = useState("");
@@ -270,6 +272,8 @@ export default function MenuPage() {
   function abrirCriar() {
     setNomeRacha("");
     setDescricaoRacha("");
+    setDataRacha("");
+    setHorarioRacha("");
     setEsporteSelecionado("");
     setErroNome("");
     setErroEsporte("");
@@ -310,6 +314,8 @@ export default function MenuPage() {
         nome,
         descricao: descricaoRacha.trim(),
         esporte: esporteSelecionado,
+        data: dataRacha || undefined,
+        horario: horarioRacha || undefined,
       });
     } catch (falha) {
       if (falha instanceof ApiError && (falha.status === 401 || falha.status === 403)) {
@@ -662,6 +668,43 @@ export default function MenuPage() {
                     if (erroCriar) setErroCriar("");
                   }}
                 />
+              </div>
+
+              {/* Data e Horário (opcionais) */}
+              <div className={styles.dateTimeGrid}>
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="criar-racha-data" className={styles.label}>
+                    Data (opcional)
+                  </label>
+                  <input
+                    id="criar-racha-data"
+                    type="date"
+                    disabled={criando}
+                    className={styles.input}
+                    value={dataRacha}
+                    onChange={(e) => {
+                      setDataRacha(e.target.value);
+                      if (erroCriar) setErroCriar("");
+                    }}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="criar-racha-horario" className={styles.label}>
+                    Horário (opcional)
+                  </label>
+                  <input
+                    id="criar-racha-horario"
+                    type="time"
+                    disabled={criando}
+                    className={styles.input}
+                    value={horarioRacha}
+                    onChange={(e) => {
+                      setHorarioRacha(e.target.value);
+                      if (erroCriar) setErroCriar("");
+                    }}
+                  />
+                </div>
               </div>
 
               {/* Esporte */}
