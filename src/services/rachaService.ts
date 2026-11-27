@@ -321,6 +321,40 @@ export async function criarRacha(
 
 export const createRacha = criarRacha;
 
+const POSICOES_EXIBICAO: Record<string, string> = {
+  GOLEIRO: "Goleiro",
+  ZAGUEIRO: "Zagueiro",
+  MEIO_CAMPISTA: "Meio-Campista",
+  ATACANTE: "Atacante",
+  ARMADOR: "Armador",
+  ALA: "Ala",
+  PIVO: "Pivô",
+  LEVANTADOR: "Levantador",
+  PONTEIRO: "Ponteiro",
+  CENTRAL: "Central",
+  OPOSTO: "Oposto",
+  LIBERO: "Líbero",
+};
+
+function normalizarChavePosicao(valor: string): string {
+  return valor
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s-]+/g, "_")
+    .toUpperCase();
+}
+
+function formatarPosicao(valor?: string): string {
+  if (!valor) return "";
+  const chave = normalizarChavePosicao(valor);
+  return POSICOES_EXIBICAO[chave] ?? valor;
+}
+
+function posicaoParaApi(valor: string): string {
+  return normalizarChavePosicao(valor);
+}
+
 function normalizarMembro(bruto: Bruto): MembroRacha {
   const notaBruta = pegar(bruto, [
     "ovr",
@@ -355,8 +389,10 @@ function normalizarMembro(bruto: Bruto): MembroRacha {
 
   return {
     id: String(pegar(bruto, ["id", "memberId", "membroId", "uuid"]) ?? ""),
-    nome: texto(pegar(bruto, ["nome", "name", "username"])) ?? "Jogador",
-    posicao: texto(pegar(bruto, ["posicao", "position"])) ?? "",
+    nome:
+      texto(pegar(bruto, ["nomeJogador", "nome", "name", "username"])) ??
+      "Jogador",
+    posicao: formatarPosicao(texto(pegar(bruto, ["posicao", "position"]))),
     notaInicial: notaConvertida,
     userId: userIdBruto !== undefined ? String(userIdBruto) : undefined,
     username: texto(usernameBruto),
@@ -376,8 +412,17 @@ export async function obterRacha(token: string, rachaId: string): Promise<Racha>
     );
   }
 
-  const data = await apiRequest<unknown>(`/api/v1/rachas/${rachaId}`, {}, token);
-  return normalizarRacha((data ?? {}) as Bruto);
+  try {
+    const data = await apiRequest<unknown>(`/api/v1/rachas/${rachaId}`, {}, token);
+    return normalizarRacha((data ?? {}) as Bruto);
+  } catch (erro) {
+    if (erro instanceof ApiError && erro.status === 404) {
+      const lista = await listarRachas(token);
+      const encontrado = lista.find((r) => r.id === rachaId);
+      if (encontrado) return encontrado;
+    }
+    throw erro;
+  }
 }
 
 export async function listarMembros(
@@ -426,7 +471,7 @@ export async function adicionarMembro(
       method: "POST",
       body: JSON.stringify({
         nome: dados.nome,
-        posicao: dados.posicao,
+        posicao: posicaoParaApi(dados.posicao),
         notaInicial: dados.notaInicial,
       }),
     },
@@ -463,8 +508,7 @@ export async function atualizarMembro(
       method: "PUT",
       body: JSON.stringify({
         nome: dados.nome,
-        posicao: dados.posicao,
-        notaInicial: dados.notaInicial,
+        posicao: posicaoParaApi(dados.posicao),
       }),
     },
     token
@@ -514,102 +558,74 @@ export async function avaliarMembro(
     return novoOvr;
   }
 
-  const payload = JSON.stringify({
-    nota,
-    rating: nota,
-    valor: nota,
-    estrelas: nota,
-  });
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacao`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ nota }),
+    },
+    token
+  );
 
-  const rotasTentativa = [
-    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacoes`,
-    `/api/v1/rachas/${rachaId}/members/${memberId}/ratings`,
-    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliar`,
-  ];
+  if (typeof data === "number") {
+    return Number(data.toFixed(1));
+  }
 
-  let ultimoErro: unknown;
-
-  for (const rota of rotasTentativa) {
-    try {
-      const data = await apiRequest<unknown>(
-        rota,
-        {
-          method: "POST",
-          body: payload,
-        },
-        token
-      );
-
-      if (typeof data === "number") {
-        return Number(data.toFixed(1));
-      }
-
-      if (data && typeof data === "object") {
-        const obj = data as Bruto;
-        const ovrBruto = pegar(obj, [
-          "ovr",
-          "novaMedia",
-          "mediaAvaliacao",
-          "notaMedia",
-          "notaAtual",
-          "notaInicial",
-          "media",
-          "nota",
-          "rating",
-        ]);
-        if (typeof ovrBruto === "number") {
-          return Number(ovrBruto.toFixed(1));
-        }
-        if (typeof ovrBruto === "string" && !Number.isNaN(Number(ovrBruto))) {
-          return Number(Number(ovrBruto).toFixed(1));
-        }
-      }
-
-      return Number(nota.toFixed(1));
-    } catch (erro) {
-      ultimoErro = erro;
-      // Se a rota específica retornar 404, tenta a próxima variação
-      if (erro instanceof ApiError && erro.status === 404) {
-        continue;
-      }
-      throw erro;
+  if (data && typeof data === "object") {
+    const obj = data as Bruto;
+    const ovrBruto = pegar(obj, [
+      "ovr",
+      "novaMedia",
+      "mediaAvaliacao",
+      "notaMedia",
+      "notaAtual",
+      "notaInicial",
+      "media",
+      "nota",
+      "rating",
+    ]);
+    if (typeof ovrBruto === "number") {
+      return Number(ovrBruto.toFixed(1));
+    }
+    if (typeof ovrBruto === "string" && !Number.isNaN(Number(ovrBruto))) {
+      return Number(Number(ovrBruto).toFixed(1));
     }
   }
 
-  throw ultimoErro ?? new Error("Não foi possível registrar a avaliação.");
-}
+      return Number(nota.toFixed(1));
+    }
 
-export async function equilibrarTimes(
-  token: string,
-  rachaId: string,
-  memberIds: string[],
-  jogadoresPorTime: number
-): Promise<ResultadoEquilibrioTimes> {
-  if (isDemoToken(token)) {
-    const todos = obterMembrosDemo(rachaId);
-    const setIds = new Set(memberIds);
-    const confirmados = todos.filter((m) => setIds.has(m.id));
-    const qtdTimes = Math.max(2, Math.floor(confirmados.length / jogadoresPorTime));
-    const capacidadeTotal = qtdTimes * jogadoresPorTime;
+    function gerarTimesEquilibradosLocal(
+      todos: MembroRacha[],
+      memberIds: string[],
+      jogadoresPorTime: number
+    ): ResultadoEquilibrioTimes {
+      const setIds = new Set(memberIds);
+      const confirmados = todos.filter((m) => setIds.has(m.id));
+      const qtdTimes = Math.max(
+        2,
+        Math.floor(confirmados.length / jogadoresPorTime)
+      );
+      const capacidadeTotal = qtdTimes * jogadoresPorTime;
 
-    const ordenados = [...confirmados].sort(
-      (a, b) => b.notaInicial - a.notaInicial
-    );
-    const entram = ordenados.slice(0, capacidadeTotal);
-    const deFora = ordenados.slice(capacidadeTotal);
+      const ordenados = [...confirmados].sort(
+        (a, b) => b.notaInicial - a.notaInicial
+      );
+      const entram = ordenados.slice(0, capacidadeTotal);
+      const deFora = ordenados.slice(capacidadeTotal);
 
-    const buckets: MembroRacha[][] = Array.from({ length: qtdTimes }, () => []);
-    entram.forEach((jogador) => {
-      let menorIdx = 0;
-      let menorSoma = Infinity;
-      buckets.forEach((b, idx) => {
-        if (b.length >= jogadoresPorTime) return;
-        const soma = b.reduce((acc, item) => acc + item.notaInicial, 0);
-        if (soma < menorSoma) {
-          menorSoma = soma;
-          menorIdx = idx;
-        }
-      });
+        const buckets: MembroRacha[][] = Array.from({ length: qtdTimes }, () => []);
+        entram.forEach((jogador) => {
+          let menorIdx = 0;
+          let menorSoma = Infinity;
+          buckets.forEach((b, idx) => {
+            if (b.length >= jogadoresPorTime) return;
+            const soma = b.reduce((acc, item) => acc + item.notaInicial, 0);
+            if (soma < menorSoma) {
+              menorSoma = soma;
+              menorIdx = idx;
+            }
+    });
       buckets[menorIdx].push(jogador);
     });
 
@@ -628,81 +644,104 @@ export async function equilibrarTimes(
     return { times, deFora };
   }
 
-  const data = await apiRequest<unknown>(
-    `/api/v1/rachas/${rachaId}/equilibrar-times`,
-    {
-      method: "POST",
-      body: JSON.stringify({
+  export async function equilibrarTimes(
+    token: string,
+    rachaId: string,
+    memberIds: string[],
+    jogadoresPorTime: number
+  ): Promise<ResultadoEquilibrioTimes> {
+    if (isDemoToken(token)) {
+      return gerarTimesEquilibradosLocal(
+        obterMembrosDemo(rachaId),
         memberIds,
-        membrosIds: memberIds,
-        jogadoresIds: memberIds,
-        playerIds: memberIds,
-        jogadoresConfirmadosIds: memberIds,
-        jogadoresPorTime,
-        tamanhoTime: jogadoresPorTime,
-        playersPerTeam: jogadoresPorTime,
-      }),
-    },
-    token
-  );
-
-  const obj = (data && typeof data === "object" ? data : {}) as Bruto;
-
-  const timesBrutos =
-    pegar(obj, ["times", "teams", "equipes"]) ??
-    (Array.isArray(data) ? data : []);
-  const listaTimes = Array.isArray(timesBrutos) ? timesBrutos : [];
-
-  const times: TimeEquilibradoAPI[] = listaTimes.map((item, idx) => {
-    const tObj = (item && typeof item === "object" ? item : {}) as Bruto;
-    const jogadoresBrutos =
-      pegar(tObj, ["jogadores", "membros", "players", "integrantes"]) ?? [];
-    const jogadores = Array.isArray(jogadoresBrutos)
-      ? jogadoresBrutos.map((j) => normalizarMembro(j as Bruto))
-      : [];
-
-    const mediaBruta = pegar(tObj, [
-      "media",
-      "mediaOvr",
-      "ovrMedio",
-      "avgRating",
-      "mediaNota",
-    ]);
-    let mediaOvr =
-      typeof mediaBruta === "number"
-        ? Number(mediaBruta.toFixed(1))
-        : typeof mediaBruta === "string" && !Number.isNaN(Number(mediaBruta))
-          ? Number(Number(mediaBruta).toFixed(1))
-          : 0;
-
-    if (!mediaOvr && jogadores.length > 0) {
-      const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
-      mediaOvr = Number((soma / jogadores.length).toFixed(1));
+        jogadoresPorTime
+      );
     }
 
-    return {
-      id: numero(pegar(tObj, ["id", "numero"])) ?? idx + 1,
-      nome:
-        texto(pegar(tObj, ["nome", "name", "titulo"])) ?? `Time ${idx + 1}`,
-      mediaOvr,
-      jogadores,
-    };
-  });
+  let data: unknown;
+    try {
+      data = await apiRequest<unknown>(
+        `/api/v1/rachas/${rachaId}/equilibrar-times`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            memberIds,
+            membrosIds: memberIds,
+            jogadoresIds: memberIds,
+            playerIds: memberIds,
+            jogadoresConfirmadosIds: memberIds,
+            jogadoresPorTime,
+            tamanhoTime: jogadoresPorTime,
+            playersPerTeam: jogadoresPorTime,
+          }),
+        },
+        token
+      );
+    } catch (erro) {
+      if (erro instanceof ApiError && erro.status === 404) {
+        const membros = await listarMembros(token, rachaId);
+        return gerarTimesEquilibradosLocal(membros, memberIds, jogadoresPorTime);
+      }
+      throw erro;
+    }
 
-  const deForaBruto =
-    pegar(obj, [
-      "deFora",
-      "reservas",
-      "sobra",
-      "excedentes",
-      "jogadoresDeFora",
-      "semTime",
-      "bench",
-      "out",
-    ]) ?? [];
-  const deFora = Array.isArray(deForaBruto)
-    ? deForaBruto.map((j) => normalizarMembro(j as Bruto))
-    : [];
+    const obj = (data && typeof data === "object" ? data : {}) as Bruto;
 
-  return { times, deFora };
-}
+    const timesBrutos =
+      pegar(obj, ["times", "teams", "equipes"]) ??
+      (Array.isArray(data) ? data : []);
+    const listaTimes = Array.isArray(timesBrutos) ? timesBrutos : [];
+
+    const times: TimeEquilibradoAPI[] = listaTimes.map((item, idx) => {
+      const tObj = (item && typeof item === "object" ? item : {}) as Bruto;
+      const jogadoresBrutos =
+        pegar(tObj, ["jogadores", "membros", "players", "integrantes"]) ?? [];
+      const jogadores = Array.isArray(jogadoresBrutos)
+        ? jogadoresBrutos.map((j) => normalizarMembro(j as Bruto))
+        : [];
+
+      const mediaBruta = pegar(tObj, [
+        "media",
+        "mediaOvr",
+        "ovrMedio",
+        "avgRating",
+        "mediaNota",
+      ]);
+      let mediaOvr =
+        typeof mediaBruta === "number"
+          ? Number(mediaBruta.toFixed(1))
+          : typeof mediaBruta === "string" && !Number.isNaN(Number(mediaBruta))
+            ? Number(Number(mediaBruta).toFixed(1))
+            : 0;
+
+      if (!mediaOvr && jogadores.length > 0) {
+        const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
+        mediaOvr = Number((soma / jogadores.length).toFixed(1));
+      }
+
+      return {
+        id: numero(pegar(tObj, ["id", "numero"])) ?? idx + 1,
+        nome:
+          texto(pegar(tObj, ["nome", "name", "titulo"])) ?? `Time ${idx + 1}`,
+        mediaOvr,
+        jogadores,
+      };
+    });
+
+    const deForaBruto =
+      pegar(obj, [
+        "deFora",
+        "reservas",
+        "sobra",
+        "excedentes",
+        "jogadoresDeFora",
+        "semTime",
+        "bench",
+        "out",
+      ]) ?? [];
+    const deFora = Array.isArray(deForaBruto)
+      ? deForaBruto.map((j) => normalizarMembro(j as Bruto))
+      : [];
+
+    return { times, deFora };
+  }
