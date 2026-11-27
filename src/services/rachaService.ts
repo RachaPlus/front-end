@@ -1,10 +1,6 @@
 import { apiRequest, ApiError } from "./apiClient";
 import { DEMO_USERNAME, isDemoToken } from "./tokenService";
-import {
-  formatarPosicao,
-  normalizarChavePosicao,
-  posicaoParaApi,
-} from "../constants/posicoes";
+import { formatarPosicao, posicaoParaApi } from "../constants/posicoes";
 
 export interface Racha {
   id: string;
@@ -1018,7 +1014,7 @@ export async function avaliarMembro(
   const body =
     payload.tipo === "AVANCADA"
       ? { tipo: "AVANCADA", atributos: payload.atributos }
-      : { nota: payload.nota };
+      : { tipo: "GERAL", nota: payload.nota };
 
   const data = await apiRequest<unknown>(
     `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacao`,

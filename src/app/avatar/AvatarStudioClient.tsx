@@ -57,40 +57,41 @@ export default function AvatarStudioClient() {
   const [backHref, setBackHref] = useState<string>("/menu");
 
   useEffect(() => {
-    const token = getToken();
-    const uname = getUsername() ?? "";
-    const destinoPadrao =
-      returnTo && returnTo.startsWith("/")
-        ? returnTo
-        : rachaId
-          ? `/racha?id=${rachaId}`
-          : token
-            ? "/menu"
-            : "/login";
-    setBackHref(destinoPadrao);
+    const init = async () => {
+      const token = getToken();
+      const uname = getUsername() ?? "";
+      const destinoPadrao =
+        returnTo && returnTo.startsWith("/")
+          ? returnTo
+          : rachaId
+            ? `/racha?id=${rachaId}`
+            : token
+              ? "/menu"
+              : "/login";
+      setBackHref(destinoPadrao);
 
-    const local = obterAvatarLocal();
-    const base: AvatarConfig = {
-      ...DEFAULT_AVATAR,
-      ...(local ?? {}),
-      apelido: local?.apelido || uname || "jogador",
-    };
+      const local = obterAvatarLocal();
+      const base: AvatarConfig = {
+        ...DEFAULT_AVATAR,
+        ...(local ?? {}),
+        apelido: local?.apelido || uname || "jogador",
+      };
 
-    if (esporteQuery) {
-      const esp = esporteQuery.toLowerCase();
-      if (esp.includes("vol")) base.esporteFavorito = "Vôlei";
-      else if (esp.includes("basq")) base.esporteFavorito = "Basquete";
-      else if (esp.includes("fut")) base.esporteFavorito = "Futebol";
-    }
-    if (posicaoQuery) {
-      base.posicaoFavorita = posicaoQuery;
-    }
+      if (esporteQuery) {
+        const esp = esporteQuery.toLowerCase();
+        if (esp.includes("vol")) base.esporteFavorito = "Vôlei";
+        else if (esp.includes("basq")) base.esporteFavorito = "Basquete";
+        else if (esp.includes("fut")) base.esporteFavorito = "Futebol";
+      }
+      if (posicaoQuery) {
+        base.posicaoFavorita = posicaoQuery;
+      }
 
-    setConfig(base);
+      setConfig(base);
 
-    if (token) {
-      getCurrentUser(token)
-        .then((u) => {
+      if (token) {
+        try {
+          const u = await getCurrentUser(token);
           const remoto = parseAvatarJson(u.avatarJson);
           if (remoto) {
             setConfig((prev) => ({
@@ -105,11 +106,12 @@ export default function AvatarStudioClient() {
               apelido: prev.apelido === "jogador" ? u.username : prev.apelido,
             }));
           }
-        })
-        .catch(() => {
+        } catch {
           // Mantém avatar local
-        });
-    }
+        }
+      }
+    };
+    init();
   }, [rachaId, returnTo, posicaoQuery, esporteQuery]);
 
   const posicaoExibida =

@@ -720,13 +720,6 @@
   cursor: not-allowed;
 }
 
-.ovrLabel {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #facc15;
-  margin-left: 4px;
-}
-
 .btnDanger {
   display: inline-flex;
   align-items: center;
@@ -807,12 +800,6 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-}
-
-.starRating {
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 
 /* ── Empty State Box for Teams (Matches Screenshot) ── */

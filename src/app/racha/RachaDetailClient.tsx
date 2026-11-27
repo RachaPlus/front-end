@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -49,6 +56,8 @@ import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJog
 import ConviteModal from "../../components/ConviteModal/ConviteModal";
 import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
 import SolicitacoesModal from "../../components/Convite/SolicitacoesModal";
+import VotacaoMvpModal from "../../components/Mvp/VotacaoMvpModal";
+import RankingMvpModal from "../../components/Mvp/RankingMvpModal";
 import PartidaLiveBar from "../../components/PartidaLiveBar/PartidaLiveBar";
 import TimesPanel, {
   type TimeEquilibrado,
@@ -104,6 +113,34 @@ function identificarEsporte(esporteBruto?: string): EsporteChave {
   return "FUTEBOL";
 }
 
+function assinarNada() {
+  return () => {};
+}
+
+function snapshotServidorVazio() {
+  return "";
+}
+
+function snapshotHidratadoCliente() {
+  return true;
+}
+
+function snapshotHidratadoServidor() {
+  return false;
+}
+
+function snapshotTokenCliente() {
+  return getToken() ?? "";
+}
+
+function snapshotUsernameCliente() {
+  return getUsername() ?? "";
+}
+
+function snapshotOriginCliente() {
+  return typeof window === "undefined" ? "" : window.location.origin;
+}
+
 function membroParaPlayer(m: MembroRacha, confirmed = true): Player {
   return {
     id: m.id,
@@ -129,20 +166,55 @@ export default function RachaDetailClient() {
   const rachaId = searchParams.get("id") || "";
   const isConvite = searchParams.get("convite") === "1";
 
-  // Current logged-in user identification (initialized deterministically for SSR hydration)
-  const [hidratado, setHidratado] = useState<boolean>(false);
-  const [estaLogado, setEstaLogado] = useState<boolean>(false);
-  const [ehModoDemo, setEhModoDemo] = useState<boolean>(false);
+  // Client session from localStorage / location. Server snapshot stays empty so SSR matches.
+  const hidratado = useSyncExternalStore(
+    assinarNada,
+    snapshotHidratadoCliente,
+    snapshotHidratadoServidor
+  );
+  const tokenSnapshot = useSyncExternalStore(
+    assinarNada,
+    snapshotTokenCliente,
+    snapshotServidorVazio
+  );
+  const [sessaoInvalidada, setSessaoInvalidada] = useState(false);
+  const estaLogado = !sessaoInvalidada && tokenSnapshot.length > 0;
+  const ehModoDemo = !sessaoInvalidada && isDemoToken(tokenSnapshot);
+  const usernameStorage = useSyncExternalStore(
+    assinarNada,
+    snapshotUsernameCliente,
+    snapshotServidorVazio
+  );
+  const [usernameApi, setUsernameApi] = useState("");
+  const usuarioLogadoUsername = usernameApi || usernameStorage;
   const [usuarioLogadoId, setUsuarioLogadoId] = useState<string>("");
-  const [usuarioLogadoUsername, setUsuarioLogadoUsername] = useState<string>("");
-  const [guestMemberId, setGuestMemberId] = useState<string>("");
-  const [inviteOrigin, setInviteOrigin] = useState<string>("");
+  const guestMemberIdStorage = useSyncExternalStore(
+    assinarNada,
+    () => {
+      if (!rachaId || typeof window === "undefined") return "";
+      return localStorage.getItem(`rachaplus:guest:racha:${rachaId}`) || "";
+    },
+    snapshotServidorVazio
+  );
+  const [guestMemberIdLocal, setGuestMemberIdLocal] = useState("");
+  const inviteOrigin = useSyncExternalStore(
+    assinarNada,
+    snapshotOriginCliente,
+    snapshotServidorVazio
+  );
 
   // Racha state
   const [rachaNome, setRachaNome] = useState("Carregando...");
   const [esporteChave, setEsporteChave] = useState<EsporteChave>("FUTEBOL");
   const [rachaStatus, setRachaStatus] = useState<StatusRacha>("ABERTO");
+  const [carregandoParaId, setCarregandoParaId] = useState(rachaId);
   const [carregandoDados, setCarregandoDados] = useState(true);
+  if (carregandoParaId !== rachaId) {
+    setCarregandoParaId(rachaId);
+    setCarregandoDados(true);
+    setGuestMemberIdLocal("");
+  }
+  const guestMemberId = guestMemberIdLocal || guestMemberIdStorage;
 
   // Players, Balanced Teams & Live Match state
   const [players, setPlayers] = useState<Player[]>([]);
@@ -165,6 +237,8 @@ export default function RachaDetailClient() {
   const [showCompartilharConviteModal, setShowCompartilharConviteModal] =
     useState(false);
   const [showSolicitacoesModal, setShowSolicitacoesModal] = useState(false);
+  const [showVotacaoMvpModal, setShowVotacaoMvpModal] = useState(false);
+  const [showRankingMvpModal, setShowRankingMvpModal] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const [showIniciarModal, setShowIniciarModal] = useState(false);
   const [timeASelecionado, setTimeASelecionado] = useState<number>(1);
@@ -175,8 +249,6 @@ export default function RachaDetailClient() {
   const [melhorDeSets, setMelhorDeSets] = useState<number>(3);
   const [usarCronometroPartida, setUsarCronometroPartida] =
     useState<boolean>(true);
-  const [guestName, setGuestName] = useState("");
-  const [guestPosition, setGuestPosition] = useState<string>("Goleiro");
   const [entrandoConvidado, setEntrandoConvidado] = useState(false);
   const [erroGuest, setErroGuest] = useState("");
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
@@ -256,13 +328,6 @@ export default function RachaDetailClient() {
   // Load racha details, members, and current user from API (supports logged-in and unlogged guests)
   useEffect(() => {
     const token = getToken();
-    setHidratado(true);
-    setEstaLogado(Boolean(token));
-    setEhModoDemo(isDemoToken(token));
-    setUsuarioLogadoUsername(getUsername() ?? "");
-    if (typeof window !== "undefined") {
-      setInviteOrigin(window.location.origin);
-    }
 
     if (!rachaId) {
       router.replace(token ? "/menu" : "/login");
@@ -273,10 +338,8 @@ export default function RachaDetailClient() {
       typeof window !== "undefined"
         ? localStorage.getItem(`rachaplus:guest:racha:${rachaId}`) || ""
         : "";
-    setGuestMemberId(salvoGuest);
 
     let cancelado = false;
-    setCarregandoDados(true);
 
     if (token) {
       getCurrentUser(token)
@@ -284,7 +347,7 @@ export default function RachaDetailClient() {
           if (cancelado) return;
           if (u.id) setUsuarioLogadoId(String(u.id));
           const uname = u.username || u.nome || "";
-          if (uname) setUsuarioLogadoUsername(uname);
+          if (uname) setUsernameApi(uname);
         })
         .catch(() => {
           // Ignora falha silenciosa na identificação secundária
@@ -330,7 +393,6 @@ export default function RachaDetailClient() {
         setRachaNome(dadosRacha.nome || "Detalhes do Racha");
         setEsporteChave(chave);
         setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
-        setGuestPosition(POSICOES_POR_ESPORTE[chave][0]);
         setPlayers(
           listaMembros.map((m) => ({
             id: m.id,
@@ -370,7 +432,7 @@ export default function RachaDetailClient() {
         if (cancelado) return;
         if (token && falha instanceof ApiError && falha.status === 401) {
           clearToken();
-          setEstaLogado(false);
+          setSessaoInvalidada(true);
           obterConviteRacha(rachaId, null)
             .then((convite) => {
               if (cancelado) return;
@@ -378,7 +440,6 @@ export default function RachaDetailClient() {
               setRachaNome(convite.racha.nome || "Detalhes do Racha");
               setEsporteChave(chave);
               setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
-              setGuestPosition(POSICOES_POR_ESPORTE[chave][0]);
               setPlayers(
                 convite.membros.map((m) => ({
                   id: m.id,
@@ -548,7 +609,7 @@ export default function RachaDetailClient() {
 
       if (!token && typeof window !== "undefined" && salvo.id) {
         localStorage.setItem(`rachaplus:guest:racha:${rachaId}`, salvo.id);
-        setGuestMemberId(salvo.id);
+        setGuestMemberIdLocal(salvo.id);
       }
 
       setPlayers((prev) => {
@@ -1158,61 +1219,6 @@ export default function RachaDetailClient() {
 
   const renderPositionBadge = (pos: string) => <PositionBadge posicao={pos} />;
 
-  // Render rating stars (1-5 with half star support)
-  const renderStars = (rating: number) => {
-    const stars = [];
-    for (let i = 1; i <= 5; i++) {
-      if (rating >= i) {
-        stars.push(
-          <svg
-            key={i}
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="#facc15"
-            stroke="none"
-          >
-            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-          </svg>
-        );
-      } else if (rating >= i - 0.5) {
-        stars.push(
-          <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <defs>
-              <linearGradient id={`half-star-${i}`}>
-                <stop offset="50%" stopColor="#facc15" />
-                <stop offset="50%" stopColor="#374151" />
-              </linearGradient>
-            </defs>
-            <path
-              fill={`url(#half-star-${i})`}
-              d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
-            />
-          </svg>
-        );
-      } else {
-        stars.push(
-          <svg
-            key={i}
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="#374151"
-            stroke="none"
-          >
-            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-          </svg>
-        );
-      }
-    }
-    return (
-      <div className={styles.starRating}>
-        {stars}
-        <span className={styles.ovrLabel}>{rating.toFixed(1)}</span>
-      </div>
-    );
-  };
-
   return (
     <div className={styles.container}>
       {/* Toast Notification */}
@@ -1318,6 +1324,28 @@ export default function RachaDetailClient() {
                       id="btn-solicitacoes-admin"
                     >
                       Solicitações
+                    </button>
+                  </>
+                )}
+                {estaLogado && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.btnAvatarToolbar}
+                      onClick={() => setShowVotacaoMvpModal(true)}
+                      title="Votação de MVP do Racha"
+                      id="btn-votacao-mvp"
+                    >
+                      🏆 MVP
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.btnAvatarToolbar}
+                      onClick={() => setShowRankingMvpModal(true)}
+                      title="Ranking de MVPs"
+                      id="btn-ranking-mvp"
+                    >
+                      Ranking
                     </button>
                   </>
                 )}
@@ -2659,6 +2687,28 @@ export default function RachaDetailClient() {
                 })
                 .catch(() => {});
             }}
+          />
+        </>
+      )}
+
+      {/* ── Modais de Votação e Ranking de MVP ── */}
+      {estaLogado && (
+        <>
+          <VotacaoMvpModal
+            aberto={showVotacaoMvpModal}
+            rachaId={rachaId}
+            token={getToken() || ""}
+            ehAdmin={ehAdmin}
+            meuJogadorId={meuJogadorId}
+            jogadores={players}
+            onClose={() => setShowVotacaoMvpModal(false)}
+          />
+          <RankingMvpModal
+            aberto={showRankingMvpModal}
+            rachaId={rachaId}
+            token={getToken() || ""}
+            meuNome={usuarioLogadoUsername}
+            onClose={() => setShowRankingMvpModal(false)}
           />
         </>
       )}

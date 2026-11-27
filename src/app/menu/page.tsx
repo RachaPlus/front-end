@@ -150,21 +150,35 @@ export default function MenuPage() {
 
   // ── Sessão: exige o token do login e valida com GET /api/v1/users/me ──
   useEffect(() => {
-    const token = getToken();
+    const init = async () => {
+      const token = getToken();
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
 
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
+      // Load rachas
+      try {
+        setCarregandoRachas(true);
+        setErroRachas(false);
+        const rachas = await listarRachas(token);
+        setRachas(rachas);
+      } catch (falha) {
+        if (falha instanceof ApiError && (falha.status === 401 || falha.status === 403)) {
+          clearToken();
+          router.replace("/login");
+          return;
+        }
+        setErroRachas(true);
+      } finally {
+        setCarregandoRachas(false);
+      }
 
-    carregarRachas();
+      const cancelado = false;
+      setMeuAvatar(obterAvatarLocal());
 
-    let cancelado = false;
-
-    setMeuAvatar(obterAvatarLocal());
-
-    getCurrentUser(token)
-      .then((usuario) => {
+      try {
+        const usuario = await getCurrentUser(token);
         if (cancelado) return;
         const nomeExibicao = usuario.username || usuario.nome || "";
         if (nomeExibicao) {
@@ -176,25 +190,21 @@ export default function MenuPage() {
           setMeuAvatar(avatarRemoto);
         }
         setVerificandoSessao(false);
-      })
-      .catch((falha) => {
+      } catch (falha) {
         if (cancelado) return;
-
-        // Token inválido ou expirado: volta para o login
         if (falha instanceof ApiError && (falha.status === 401 || falha.status === 403)) {
           clearToken();
           router.replace("/login");
           return;
         }
-
-        // Outro erro (servidor fora do ar, etc.): mostra a tela sem o nome
         setVerificandoSessao(false);
-      });
-
-    return () => {
-      cancelado = true;
+      }
     };
-  }, [router, carregarRachas]);
+    init();
+    return () => {
+      // cleanup if needed
+    };
+  }, [router]);
 
   const [busca, setBusca] = useState("");
 

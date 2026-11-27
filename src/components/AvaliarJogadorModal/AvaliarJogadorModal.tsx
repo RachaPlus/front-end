@@ -4,8 +4,8 @@ import { useState, useMemo, FormEvent } from "react";
 import AvatarSvg from "../AvatarSvg/AvatarSvg";
 import PositionBadge from "../PositionBadge/PositionBadge";
 import { gerarAvatarDeterministico, type AvatarConfig } from "../../utils/avatar";
+import { ATRIBUTOS_ESPORTE_INFO } from "../../constants/atributosEsporte";
 import {
-  ATRIBUTOS_POR_ESPORTE,
   calcularNotaPonderadaLocal,
   obterPesosPosicao,
   type AtributoEsporteChave,
@@ -73,7 +73,6 @@ function AvaliarJogadorModalInner({
   onClose,
   onConfirmar,
 }: InnerProps) {
-  // Pré-carrega minhaNota quando já avaliado; caso contrário usa notaAtual (> 0) ou 3.0 na primeira avaliação
   const baseNotaInicial = arredondarMeioPonto(
     jogador.minhaNota != null
       ? jogador.minhaNota
@@ -90,48 +89,58 @@ function AvaliarJogadorModalInner({
     Partial<Record<AtributoEsporteChave, number>>
   >(() => {
     const iniciais: Partial<Record<AtributoEsporteChave, number>> = {};
-    for (const meta of ATRIBUTOS_POR_ESPORTE[esporte]) {
-      const salvo =
-        jogador.meusAtributos?.[meta.chave] ??
-        jogador.mediaAtributos?.[meta.chave] ??
-        baseNotaInicial;
-      iniciais[meta.chave] = arredondarMeioPonto(salvo);
+    const valorPadrao = jogador.meuTipoAvaliacao === "AVANCADA" ? baseNotaInicial : 3.0;
+    for (const meta of ATRIBUTOS_ESPORTE_INFO[esporte]) {
+      const salvo = jogador.meusAtributos?.[meta.codigo] ?? valorPadrao;
+      iniciais[meta.codigo] = arredondarMeioPonto(salvo);
     }
     return iniciais;
   });
 
-  const listaAtributos = ATRIBUTOS_POR_ESPORTE[esporte];
+  const [tooltipAberto, setTooltipAberto] = useState<AtributoEsporteChave | null>(
+    null
+  );
+  const [mostrarMedias, setMostrarMedias] = useState<boolean>(true);
+
+  const listaAtributos = ATRIBUTOS_ESPORTE_INFO[esporte];
+  const temPosicaoDefinida = Boolean(jogador.posicao && jogador.posicao.trim());
 
   const pesosPosicao = useMemo(
-    () => obterPesosPosicao(jogador.posicao),
-    [jogador.posicao]
+    () => (temPosicaoDefinida ? obterPesosPosicao(jogador.posicao) : {}),
+    [jogador.posicao, temPosicaoDefinida]
   );
 
-  const ovrAvancadoPreview = useMemo(
-    () => calcularNotaPonderadaLocal(jogador.posicao, atributos),
-    [jogador.posicao, atributos]
-  );
+  const ovrAvancadoPreview = useMemo(() => {
+    if (!temPosicaoDefinida) return 3.0;
+    return calcularNotaPonderadaLocal(jogador.posicao, atributos);
+  }, [jogador.posicao, temPosicaoDefinida, atributos]);
+
+  const temMediaAtributos = useMemo(() => {
+    if (!jogador.mediaAtributos) return false;
+    return Object.values(jogador.mediaAtributos).some(
+      (v) => typeof v === "number" && v > 0
+    );
+  }, [jogador.mediaAtributos]);
 
   const avatarCfg =
     jogador.avatar ?? gerarAvatarDeterministico(jogador.id, jogador.nome);
 
   const qtdAvaliacoes = jogador.totalAvaliacoes ?? 0;
   const textoAvaliacoes =
-    qtdAvaliacoes === 1
-      ? "1 avaliação"
-      : `${qtdAvaliacoes} avaliações`;
+    qtdAvaliacoes === 1 ? "1 avaliação" : `${qtdAvaliacoes} avaliações`;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (salvando) return;
 
     if (modo === "AVANCADA") {
+      if (!temPosicaoDefinida) return;
       const enviados: Partial<Record<AtributoEsporteChave, number>> = {};
       for (const meta of listaAtributos) {
-        const peso = pesosPosicao[meta.chave] ?? 0;
-        const val = atributos[meta.chave];
+        const peso = pesosPosicao[meta.codigo] ?? 0;
+        const val = atributos[meta.codigo];
         if (typeof val === "number" && (peso > 0 || val > 0)) {
-          enviados[meta.chave] = val;
+          enviados[meta.codigo] = val;
         }
       }
       onConfirmar({ tipo: "AVANCADA", atributos: enviados });
@@ -228,7 +237,11 @@ function AvaliarJogadorModalInner({
           <AvatarSvg config={avatarCfg} size={46} showNumber={false} />
           <div className={styles.playerMeta}>
             <span className={styles.playerName}>{jogador.nome}</span>
-            <PositionBadge posicao={jogador.posicao} />
+            {temPosicaoDefinida ? (
+              <PositionBadge posicao={jogador.posicao} />
+            ) : (
+              <span className={styles.noPositionTag}>Sem posição definida</span>
+            )}
           </div>
           <div className={styles.ovrBadgeGroup}>
             <span className={styles.currentOvr}>
@@ -238,7 +251,7 @@ function AvaliarJogadorModalInner({
           </div>
         </div>
 
-        {/* Seletor de Modo: Geral vs Avançada por Atributos */}
+        {/* Seletor de Abas: Avaliação Geral | Avaliação Avançada */}
         <div className={styles.modeSwitch} role="tablist">
           <button
             type="button"
@@ -251,7 +264,7 @@ function AvaliarJogadorModalInner({
             disabled={salvando}
             id="tab-avaliacao-geral"
           >
-            ★ Nota Geral
+            Avaliação Geral
           </button>
           <button
             type="button"
@@ -264,7 +277,7 @@ function AvaliarJogadorModalInner({
             disabled={salvando}
             id="tab-avaliacao-avancada"
           >
-            ⚡ Por Atributos (6)
+            Avaliação Avançada
           </button>
         </div>
 
@@ -299,32 +312,39 @@ function AvaliarJogadorModalInner({
             </div>
           ) : (
             <div className={styles.advancedWrapper}>
-              <div className={styles.archetypePreviewBanner}>
-                <div className={styles.archetypePreviewLeft}>
-                  <span className={styles.archetypeLabel}>
-                    OVR PONDERADO ({jogador.posicao.toUpperCase()})
-                  </span>
-                  <span className={styles.archetypeSub}>
-                    Pesos ajustados automaticamente à posição
+              {!temPosicaoDefinida ? (
+                <div className={styles.warningBanner} role="alert">
+                  Defina a posição do jogador antes de fazer uma avaliação
+                  avançada.
+                </div>
+              ) : (
+                <div className={styles.archetypePreviewBanner}>
+                  <div className={styles.archetypePreviewLeft}>
+                    <span className={styles.archetypeLabel}>
+                      OVR PONDERADO ({jogador.posicao.toUpperCase()})
+                    </span>
+                    <span className={styles.archetypeSub}>
+                      Pesos ajustados automaticamente à posição
+                    </span>
+                  </div>
+                  <span className={styles.archetypeOvrValue}>
+                    {ovrAvancadoPreview.toFixed(1)} ★
                   </span>
                 </div>
-                <span className={styles.archetypeOvrValue}>
-                  {ovrAvancadoPreview.toFixed(1)} ★
-                </span>
-              </div>
+              )}
 
               <div className={styles.attributesList}>
                 {listaAtributos.map((attr) => {
-                  const peso = pesosPosicao[attr.chave] ?? 0;
+                  const peso = pesosPosicao[attr.codigo] ?? 0;
                   const pct = Math.round(peso * 100);
-                  const valorAtual = atributos[attr.chave] ?? 3.0;
-                  const mediaGalera = jogador.mediaAtributos?.[attr.chave];
+                  const valorAtual = atributos[attr.codigo] ?? 3.0;
                   const pesoDestaque = pct >= 25;
-                  const pesoZero = pct === 0;
+                  const pesoZero = temPosicaoDefinida && pct === 0;
+                  const infoAberta = tooltipAberto === attr.codigo;
 
                   return (
                     <div
-                      key={attr.chave}
+                      key={attr.codigo}
                       className={`${styles.attrRow} ${
                         pesoZero ? styles.attrRowZero : ""
                       }`}
@@ -332,20 +352,37 @@ function AvaliarJogadorModalInner({
                       <div className={styles.attrHeader}>
                         <div className={styles.attrTitleGroup}>
                           <span className={styles.attrName}>{attr.rotulo}</span>
-                          <span
-                            className={`${styles.weightPill} ${
-                              pesoDestaque
-                                ? styles.weightPillHigh
-                                : pesoZero
-                                  ? styles.weightPillZero
-                                  : ""
-                            }`}
+                          <button
+                            type="button"
+                            className={styles.infoIconBtn}
+                            onClick={() =>
+                              setTooltipAberto((prev) =>
+                                prev === attr.codigo ? null : attr.codigo
+                              )
+                            }
+                            onMouseEnter={() => setTooltipAberto(attr.codigo)}
+                            onMouseLeave={() =>
+                              setTooltipAberto((prev) =>
+                                prev === attr.codigo ? null : prev
+                              )
+                            }
+                            aria-label={`Informações sobre ${attr.rotulo}`}
+                            title={attr.descricao}
                           >
-                            {pesoZero ? "Peso 0%" : `Peso ${pct}%`}
-                          </span>
-                          {typeof mediaGalera === "number" && (
-                            <span className={styles.communityAvg}>
-                              Média: {mediaGalera.toFixed(1)}★
+                            ⓘ
+                          </button>
+
+                          {temPosicaoDefinida && (
+                            <span
+                              className={`${styles.weightPill} ${
+                                pesoDestaque
+                                  ? styles.weightPillHigh
+                                  : pesoZero
+                                    ? styles.weightPillZero
+                                    : ""
+                              }`}
+                            >
+                              {pesoZero ? "Peso 0% (opcional)" : `Peso ${pct}%`}
                             </span>
                           )}
                         </div>
@@ -354,18 +391,24 @@ function AvaliarJogadorModalInner({
                         </span>
                       </div>
 
+                      {infoAberta && (
+                        <div className={styles.infoPopover} role="note">
+                          {attr.descricao}
+                        </div>
+                      )}
+
                       <input
                         type="range"
                         min="0.5"
                         max="5"
                         step="0.5"
                         value={valorAtual}
-                        disabled={salvando}
+                        disabled={salvando || !temPosicaoDefinida}
                         onChange={(e) => {
                           const v = parseFloat(e.target.value);
                           setAtributos((prev) => ({
                             ...prev,
-                            [attr.chave]: v,
+                            [attr.codigo]: v,
                           }));
                         }}
                         className={styles.attrRange}
@@ -396,17 +439,58 @@ function AvaliarJogadorModalInner({
             <button
               type="submit"
               className={styles.btnPrimary}
-              disabled={salvando}
+              disabled={salvando || (modo === "AVANCADA" && !temPosicaoDefinida)}
               id="btn-confirmar-avaliacao"
             >
               {salvando
                 ? "Salvando..."
                 : modo === "AVANCADA"
-                  ? `Salvar (${ovrAvancadoPreview.toFixed(1)}★)`
+                  ? "Salvar Avaliação Avançada"
                   : "Salvar Avaliação"}
             </button>
           </div>
         </form>
+
+        {/* Seção recolhível: Atributos Atuais (Média do Elenco) */}
+        {temMediaAtributos && (
+          <div className={styles.communityStatsSection}>
+            <button
+              type="button"
+              className={styles.communityStatsToggle}
+              onClick={() => setMostrarMedias((v) => !v)}
+              aria-expanded={mostrarMedias}
+            >
+              <span>📊 Atributos Atuais (Média do Elenco)</span>
+              <span>{mostrarMedias ? "▴" : "▾"}</span>
+            </button>
+
+            {mostrarMedias && (
+              <div className={styles.communityStatsList}>
+                {listaAtributos.map((attr) => {
+                  const media = jogador.mediaAtributos?.[attr.codigo];
+                  if (typeof media !== "number") return null;
+                  const pctBar = Math.min(100, Math.max(0, (media / 5) * 100));
+                  return (
+                    <div key={attr.codigo} className={styles.statBarRow}>
+                      <div className={styles.statBarHeader}>
+                        <span className={styles.statBarLabel}>{attr.rotulo}</span>
+                        <span className={styles.statBarValue}>
+                          {media.toFixed(1)} ★
+                        </span>
+                      </div>
+                      <div className={styles.statBarTrack}>
+                        <div
+                          className={styles.statBarFill}
+                          style={{ width: `${pctBar}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
