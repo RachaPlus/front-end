@@ -286,7 +286,7 @@ export default function MenuPage() {
     let valido = true;
 
     if (!nome) {
-      setErroNome("Informe o nome da racha");
+      setErroNome("Informe o nome do racha");
       valido = false;
     }
 
@@ -321,9 +321,9 @@ export default function MenuPage() {
       if (falha instanceof ApiError && falha.status === 0) {
         setErroCriar(falha.message);
       } else if (falha instanceof ApiError && falha.status === 400) {
-        setErroCriar("Dados inválidos para criar a racha. Verifique os campos.");
+        setErroCriar("Dados inválidos para criar o racha. Verifique os campos.");
       } else {
-        setErroCriar("Não foi possível criar a racha. Tente novamente.");
+        setErroCriar("Não foi possível criar o racha. Tente novamente.");
       }
 
       setCriando(false);
@@ -413,11 +413,11 @@ export default function MenuPage() {
           <h1 className={styles.welcomeTitle}>
             Olá{nomeUsuario ? `, ${nomeUsuario}` : ""} 👋
           </h1>
-          <p className={styles.welcomeSubtitle}>Pronto pra organizar sua próxima racha?</p>
+          <p className={styles.welcomeSubtitle}>Pronto pra organizar seu próximo racha?</p>
         </section>
 
         <section className={styles.actionsRow}>
-          <h2 className={styles.sectionTitle}>Minhas rachas</h2>
+          <h2 className={styles.sectionTitle}>Meus rachas</h2>
           <div className={styles.actionButtons}>
             <button
               type="button"
@@ -480,11 +480,11 @@ export default function MenuPage() {
 
         {carregandoRachas ? (
           <div className={styles.emptyState}>
-            <p className={styles.emptyText}>Carregando suas rachas...</p>
+            <p className={styles.emptyText}>Carregando seus rachas...</p>
           </div>
         ) : erroRachas ? (
           <div className={styles.emptyState}>
-            <p className={styles.emptyText}>Não foi possível carregar suas rachas.</p>
+            <p className={styles.emptyText}>Não foi possível carregar seus rachas.</p>
             <button
               type="button"
               id="menu-retry-rachas"
@@ -502,14 +502,14 @@ export default function MenuPage() {
                 <path d="M3 10h18M8 2v4M16 2v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </div>
-            <p className={styles.emptyText}>Você ainda não tem nenhuma racha marcada.</p>
+            <p className={styles.emptyText}>Você ainda não tem nenhum racha marcado.</p>
             <button
               type="button"
               id="menu-empty-criar-link"
               className={styles.emptyCreateLink}
               onClick={abrirCriar}
             >
-              Criar minha primeira racha
+              Criar meu primeiro racha
             </button>
           </div>
         ) : rachasFiltradas.length === 0 ? (
@@ -520,7 +520,7 @@ export default function MenuPage() {
                 <path d="m21 21-4.3-4.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </div>
-            <p className={styles.emptyText}>Nenhuma racha encontrada para “{busca}”.</p>
+            <p className={styles.emptyText}>Nenhum racha encontrado para “{busca}”.</p>
             <button
               type="button"
               id="menu-empty-clear-search"
@@ -598,7 +598,7 @@ export default function MenuPage() {
           >
             <div className={styles.modalHeader}>
               <h2 id="criar-racha-titulo" className={styles.modalTitle}>
-                Criar nova racha
+                Criar novo racha
               </h2>
               <button
                 type="button"
@@ -623,7 +623,7 @@ export default function MenuPage() {
               {/* Nome */}
               <div className={styles.fieldGroup}>
                 <label htmlFor="criar-racha-nome" className={styles.label}>
-                  Nome da racha *
+                  Nome do racha *
                 </label>
                 <input
                   id="criar-racha-nome"

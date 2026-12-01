@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getToken, clearToken, getUsername } from "../../services/tokenService";
@@ -15,21 +15,35 @@ import {
   avaliarMembro,
   equilibrarTimes,
   type MembroRacha,
+  type PayloadAvaliacao,
+  type PrioridadeEquilibrio,
+  type TipoAvaliacao,
 } from "../../services/rachaService";
+import {
+  POSICOES_POR_ESPORTE,
+  identificarEsporte,
+  ehPosicaoValidaParaEsporte,
+  type EsporteChave,
+} from "../../constants/posicoes";
+import PositionBadge from "../../components/PositionBadge/PositionBadge";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
 import TimesPanel, {
   type TimeEquilibrado,
-  type JogadorTime,
+  type GrupoDeFora,
 } from "../../components/TimesPanel/TimesPanel";
 import styles from "./page.module.css";
-
-export type EsporteChave = "FUTEBOL" | "BASQUETE" | "VOLEI";
 
 export interface Player {
   id: string;
   name: string;
   position: string;
-  rating: number; // 0.5 to 5.0
+  rating: number;
+  minhaNota?: number;
+  meuTipoAvaliacao?: TipoAvaliacao;
+  meusAtributos?: Record<string, number>;
+  mediaAtributos?: Record<string, number>;
+  totalAvaliacoes?: number;
+  papel?: string;
   confirmed: boolean;
   userId?: string;
   username?: string;
@@ -44,38 +58,18 @@ const FORMATOS_POR_ESPORTE: Record<
   VOLEI: { opcoes: ["2x2", "4x4", "5x5", "6x6"], padrao: "6x6" },
 };
 
-const POSICOES_POR_ESPORTE: Record<EsporteChave, string[]> = {
-  FUTEBOL: ["Goleiro", "Zagueiro", "Meio-Campista", "Atacante"],
-  BASQUETE: ["Armador", "Ala", "Pivô"],
-  VOLEI: ["Levantador", "Ponteiro", "Central", "Oposto", "Líbero"],
-};
-
-const CORES_TIMES = [
-  "#34d35a",
-  "#3b82f6",
-  "#f59e0b",
-  "#ec4899",
-  "#8b5cf6",
-  "#06b6d4",
-];
-
-function identificarEsporte(esporteBruto?: string): EsporteChave {
-  const limpo = (esporteBruto ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (limpo.includes("basquet")) return "BASQUETE";
-  if (limpo.includes("volei")) return "VOLEI";
-  return "FUTEBOL";
-}
-
 function membroParaPlayer(m: MembroRacha, confirmed = true): Player {
   return {
     id: m.id,
     name: m.nome,
-    position: m.posicao || "Meio-Campista",
+    position: m.posicao,
     rating: m.notaInicial,
+    minhaNota: m.minhaNota,
+    meuTipoAvaliacao: m.meuTipoAvaliacao,
+    meusAtributos: m.meusAtributos,
+    mediaAtributos: m.mediaAtributos,
+    totalAvaliacoes: m.totalAvaliacoes,
+    papel: m.papel,
     confirmed,
     userId: m.userId,
     username: m.username,
@@ -87,7 +81,6 @@ export default function RachaDetailClient() {
   const searchParams = useSearchParams();
   const rachaId = searchParams.get("id") || "";
 
-  // Current logged-in user identification (to disable self-rating)
   const [usuarioLogadoId, setUsuarioLogadoId] = useState<string>("");
   const [usuarioLogadoUsername, setUsuarioLogadoUsername] = useState<string>(
     () => getUsername() ?? ""
@@ -101,9 +94,12 @@ export default function RachaDetailClient() {
   // Players & Balanced Teams state
   const [players, setPlayers] = useState<Player[]>([]);
   const [selectedFormat, setSelectedFormat] = useState<string>("7x7");
+  const [prioridadeEquilibrio, setPrioridadeEquilibrio] =
+    useState<PrioridadeEquilibrio>("POSICAO_E_NOTA");
   const [teams, setTeams] = useState<TimeEquilibrado[]>([]);
-  const [deFora, setDeFora] = useState<JogadorTime[]>([]);
+  const [deFora, setDeFora] = useState<GrupoDeFora | null>(null);
   const [equilibrandoTimes, setEquilibrandoTimes] = useState(false);
+  const [abaMobile, setAbaMobile] = useState<"JOGADORES" | "TIMES">("JOGADORES");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Modals state
@@ -111,11 +107,12 @@ export default function RachaDetailClient() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [avaliandoPlayer, setAvaliandoPlayer] = useState<Player | null>(null);
+  const [avaliandoSomenteLeitura, setAvaliandoSomenteLeitura] = useState(false);
 
   // Form state for add/edit/rate player
   const [formName, setFormName] = useState("");
-  const [formPosition, setFormPosition] = useState<string>("Goleiro");
-  const [formRating, setFormRating] = useState<number>(4);
+  const [formPosition, setFormPosition] = useState<string>("GOLEIRO");
+  const [formRating, setFormRating] = useState<number>(3.0);
   const [salvandoJogador, setSalvandoJogador] = useState(false);
   const [salvandoAvaliacao, setSalvandoAvaliacao] = useState(false);
   const [erroModal, setErroModal] = useState("");
@@ -131,7 +128,18 @@ export default function RachaDetailClient() {
     }, 3500);
   }, []);
 
-  // Load racha details, members, and current user from API
+  const tratarErroAuth = useCallback(
+    (falha: unknown): boolean => {
+      if (falha instanceof ApiError && falha.status === 401) {
+        clearToken();
+        router.replace("/login");
+        return true;
+      }
+      return false;
+    },
+    [router]
+  );
+
   useEffect(() => {
     const token = getToken();
     if (!token) {
@@ -145,46 +153,45 @@ export default function RachaDetailClient() {
     }
 
     let cancelado = false;
-    setCarregandoDados(true);
 
-    getCurrentUser(token)
-      .then((u) => {
+    Promise.resolve()
+      .then(() => {
         if (cancelado) return;
-        if (u.id) setUsuarioLogadoId(String(u.id));
-        const uname = u.username || u.nome || "";
-        if (uname) setUsuarioLogadoUsername(uname);
+        setCarregandoDados(true);
+
+        getCurrentUser(token)
+          .then((u) => {
+            if (cancelado) return;
+            if (u.id) setUsuarioLogadoId(String(u.id));
+            const uname = u.username || u.nome || "";
+            if (uname) setUsuarioLogadoUsername(uname);
+          })
+          .catch(() => {
+            // Identificação secundária
+          });
+
+        return Promise.all([
+          obterRacha(token, rachaId),
+          listarMembros(token, rachaId),
+        ]);
       })
-      .catch(() => {
-        // Ignora falha silenciosa na identificação secundária
-      });
-
-    Promise.all([obterRacha(token, rachaId), listarMembros(token, rachaId)])
-      .then(([dadosRacha, listaMembros]) => {
-        if (cancelado) return;
+      .then((res) => {
+        if (cancelado || !res) return;
+        const [dadosRacha, listaMembros] = res;
         const chave = identificarEsporte(dadosRacha.esporte);
         setRachaNome(dadosRacha.nome || "Detalhes do Racha");
         setEsporteChave(chave);
         setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
-        setPlayers(
-          listaMembros.map((m) => ({
-            id: m.id,
-            name: m.nome,
-            position: m.posicao || POSICOES_POR_ESPORTE[chave][0],
-            rating: m.notaInicial,
-            confirmed: true,
-            userId: m.userId,
-            username: m.username,
-          }))
-        );
+        setPlayers(listaMembros.map((m) => membroParaPlayer(m, true)));
       })
       .catch((falha) => {
         if (cancelado) return;
-        if (
-          falha instanceof ApiError &&
-          (falha.status === 401 || falha.status === 403)
-        ) {
-          clearToken();
-          router.replace("/login");
+        if (tratarErroAuth(falha)) return;
+        if (falha instanceof ApiError && falha.status === 403) {
+          showToast(
+            falha.message || "Você não tem permissão para acessar este racha."
+          );
+          router.replace("/menu");
           return;
         }
         showToast(
@@ -200,7 +207,7 @@ export default function RachaDetailClient() {
     return () => {
       cancelado = true;
     };
-  }, [rachaId, router, showToast]);
+  }, [rachaId, router, showToast, tratarErroAuth]);
 
   const confirmedCount = useMemo(
     () => players.filter((p) => p.confirmed).length,
@@ -208,13 +215,12 @@ export default function RachaDetailClient() {
   );
   const totalCount = players.length;
 
-  // Check if a player card belongs to the currently logged-in user
   const ehProprioUsuario = useCallback(
     (player: Player): boolean => {
-      if (usuarioLogadoId && player.userId && player.userId === usuarioLogadoId) {
-        return true;
+      if (usuarioLogadoId && player.userId) {
+        return player.userId === usuarioLogadoId;
       }
-      if (usuarioLogadoUsername) {
+      if (usuarioLogadoUsername && player.userId) {
         const alvo = usuarioLogadoUsername.trim().toLowerCase();
         if (player.username && player.username.trim().toLowerCase() === alvo) {
           return true;
@@ -228,24 +234,36 @@ export default function RachaDetailClient() {
     [usuarioLogadoId, usuarioLogadoUsername]
   );
 
-  // Toggle player confirmed state (local attendance control)
   const toggleConfirmed = (id: string) => {
     setPlayers((prev) =>
       prev.map((p) => (p.id === id ? { ...p, confirmed: !p.confirmed } : p))
     );
   };
 
-  // Open add player modal
+  const handleSelectFormat = (fmt: string) => {
+    setSelectedFormat(fmt);
+    setTeams((prev) =>
+      prev.some((t) => t.travado)
+        ? prev.map((t) => ({ ...t, travado: false }))
+        : prev
+    );
+  };
+
+  const handleToggleTravarTime = (teamId: number) => {
+    setTeams((prev) =>
+      prev.map((t) => (t.id === teamId ? { ...t, travado: !t.travado } : t))
+    );
+  };
+
   const openAddModal = () => {
     setFormName("");
-    setFormPosition(posicoesDisponiveis[0]);
-    setFormRating(4);
+    setFormPosition(posicoesDisponiveis[0].codigo);
+    setFormRating(3.0);
     setErroModal("");
     setShowAddModal(true);
   };
 
-  // Save new player via POST /api/v1/rachas/{id}/members
-  const handleAddPlayer = async (e: React.FormEvent) => {
+  const handleAddPlayer = async (e: FormEvent) => {
     e.preventDefault();
     const nomeLimpo = formName.trim();
     if (!nomeLimpo || salvandoJogador) return;
@@ -267,18 +285,7 @@ export default function RachaDetailClient() {
       });
 
       if (criado.id) {
-        const novoJogador = membroParaPlayer(
-          {
-            id: criado.id,
-            nome: criado.nome || nomeLimpo,
-            posicao: criado.posicao || formPosition,
-            notaInicial: criado.notaInicial ?? Number(formRating),
-            userId: criado.userId,
-            username: criado.username,
-          },
-          true
-        );
-        setPlayers((prev) => [...prev, novoJogador]);
+        setPlayers((prev) => [...prev, membroParaPlayer(criado, true)]);
       } else {
         const atualizados = await listarMembros(token, rachaId);
         setPlayers((prev) => {
@@ -292,14 +299,7 @@ export default function RachaDetailClient() {
       setShowAddModal(false);
       showToast(`Jogador "${nomeLimpo}" adicionado com sucesso!`);
     } catch (falha) {
-      if (
-        falha instanceof ApiError &&
-        (falha.status === 401 || falha.status === 403)
-      ) {
-        clearToken();
-        router.replace("/login");
-        return;
-      }
+      if (tratarErroAuth(falha)) return;
       setErroModal(
         falha instanceof Error
           ? falha.message
@@ -310,22 +310,19 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Open edit modal
   const openEditModal = (player: Player) => {
     setEditingPlayer(player);
     setFormName(player.name);
     setFormPosition(
-      posicoesDisponiveis.includes(player.position)
+      ehPosicaoValidaParaEsporte(player.position, esporteChave)
         ? player.position
-        : posicoesDisponiveis[0]
+        : posicoesDisponiveis[0].codigo
     );
-    setFormRating(player.rating);
     setErroModal("");
     setShowEditModal(true);
   };
 
-  // Save edited player via PUT /api/v1/rachas/{id}/members/{memberId}
-  const handleEditPlayer = async (e: React.FormEvent) => {
+  const handleEditPlayer = async (e: FormEvent) => {
     e.preventDefault();
     const nomeLimpo = formName.trim();
     if (!editingPlayer || !nomeLimpo || salvandoJogador) return;
@@ -347,22 +344,22 @@ export default function RachaDetailClient() {
         {
           nome: nomeLimpo,
           posicao: formPosition,
-          notaInicial: Number(formRating),
         }
       );
 
-      const novoNome = atualizado.nome || nomeLimpo;
-      const novaPosicao = atualizado.posicao || formPosition;
-      const novaNota = atualizado.notaInicial ?? Number(formRating);
+      const playerAtualizado = membroParaPlayer(
+        atualizado,
+        editingPlayer.confirmed
+      );
 
       setPlayers((prev) =>
         prev.map((p) =>
           p.id === editingPlayer.id
             ? {
                 ...p,
-                name: novoNome,
-                position: novaPosicao,
-                rating: novaNota,
+                ...playerAtualizado,
+                name: playerAtualizado.name || nomeLimpo,
+                position: playerAtualizado.position || formPosition,
               }
             : p
         )
@@ -370,16 +367,9 @@ export default function RachaDetailClient() {
 
       setShowEditModal(false);
       setEditingPlayer(null);
-      showToast(`Jogador "${novoNome}" atualizado!`);
+      showToast(`Jogador "${playerAtualizado.name || nomeLimpo}" atualizado!`);
     } catch (falha) {
-      if (
-        falha instanceof ApiError &&
-        (falha.status === 401 || falha.status === 403)
-      ) {
-        clearToken();
-        router.replace("/login");
-        return;
-      }
+      if (tratarErroAuth(falha)) return;
       setErroModal(
         falha instanceof Error
           ? falha.message
@@ -390,7 +380,6 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Delete player via DELETE /api/v1/rachas/{id}/members/{memberId}
   const handleDeletePlayer = async (player: Player) => {
     if (salvandoJogador) return;
 
@@ -407,6 +396,22 @@ export default function RachaDetailClient() {
       await removerMembro(token, rachaId, player.id);
 
       setPlayers((prev) => prev.filter((p) => p.id !== player.id));
+      setTeams((prev) =>
+        prev.map((t) => ({
+          ...t,
+          travado:
+            t.travado && !t.jogadores.some((j) => j.id === player.id),
+          jogadores: t.jogadores.filter((j) => j.id !== player.id),
+        }))
+      );
+      setDeFora((prev) =>
+        prev
+          ? {
+              ...prev,
+              jogadores: prev.jogadores.filter((j) => j.id !== player.id),
+            }
+          : null
+      );
 
       if (showEditModal && editingPlayer?.id === player.id) {
         setShowEditModal(false);
@@ -415,14 +420,7 @@ export default function RachaDetailClient() {
 
       showToast(`Jogador "${player.name}" removido!`);
     } catch (falha) {
-      if (
-        falha instanceof ApiError &&
-        (falha.status === 401 || falha.status === 403)
-      ) {
-        clearToken();
-        router.replace("/login");
-        return;
-      }
+      if (tratarErroAuth(falha)) return;
       const msg =
         falha instanceof Error
           ? falha.message
@@ -437,15 +435,14 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Open rating modal (AvaliarJogadorModal)
-  const abrirModalAvaliacao = (player: Player) => {
-    if (ehProprioUsuario(player)) return;
+  const abrirModalAvaliacao = (player: Player, somenteLeitura = false) => {
+    if (!somenteLeitura && ehProprioUsuario(player)) return;
     setErroAvaliacao("");
+    setAvaliandoSomenteLeitura(somenteLeitura);
     setAvaliandoPlayer(player);
   };
 
-  // Confirm rating in AvaliarJogadorModal and immediately update OVR
-  const handleConfirmarAvaliacao = async (nota: number) => {
+  const handleConfirmarAvaliacao = async (payload: PayloadAvaliacao) => {
     if (!avaliandoPlayer || salvandoAvaliacao) return;
 
     const token = getToken();
@@ -458,21 +455,24 @@ export default function RachaDetailClient() {
     setErroAvaliacao("");
 
     try {
-      const novoOvr = await avaliarMembro(
+      const membroAtualizado = await avaliarMembro(
         token,
         rachaId,
         avaliandoPlayer.id,
-        nota
+        payload
       );
 
-      // Update immediately in local state
+      const playerAtualizado = membroParaPlayer(
+        membroAtualizado,
+        avaliandoPlayer.confirmed
+      );
+
       setPlayers((prev) =>
         prev.map((p) =>
-          p.id === avaliandoPlayer.id ? { ...p, rating: novoOvr } : p
+          p.id === avaliandoPlayer.id ? { ...p, ...playerAtualizado } : p
         )
       );
 
-      // Also sync with backend members list to reflect exact server-calculated OVR
       listarMembros(token, rachaId)
         .then((atualizados) => {
           setPlayers((prev) => {
@@ -483,21 +483,14 @@ export default function RachaDetailClient() {
           });
         })
         .catch(() => {
-          // Mantém o novoOvr já aplicado localmente
+          // Mantém o estado recém-retornado pelo PUT
         });
 
       const nomeAvaliado = avaliandoPlayer.name;
       setAvaliandoPlayer(null);
       showToast(`Avaliação de "${nomeAvaliado}" registrada com sucesso!`);
     } catch (falha) {
-      if (
-        falha instanceof ApiError &&
-        (falha.status === 401 || falha.status === 403)
-      ) {
-        clearToken();
-        router.replace("/login");
-        return;
-      }
+      if (tratarErroAuth(falha)) return;
       setErroAvaliacao(
         falha instanceof Error
           ? falha.message
@@ -508,7 +501,6 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Balance teams via POST /api/v1/rachas/{id}/equilibrar-times
   const handleFormarTimes = async () => {
     if (equilibrandoTimes) return;
 
@@ -533,19 +525,39 @@ export default function RachaDetailClient() {
 
     try {
       const confirmadosIds = confirmados.map((p) => p.id);
+      const confirmadosSet = new Set(confirmadosIds);
+
+      const idsJaTravados = new Set<string>();
+      const timesTravados: string[][] = [];
+
+      for (const team of teams) {
+        if (!team.travado) continue;
+        if (team.jogadores.length !== jogadoresPorTime) continue;
+        const ids = team.jogadores.map((j) => j.id);
+        if (ids.some((id) => !confirmadosSet.has(id) || idsJaTravados.has(id))) {
+          continue;
+        }
+        ids.forEach((id) => idsJaTravados.add(id));
+        timesTravados.push(ids);
+      }
+
       const resultado = await equilibrarTimes(
         token,
         rachaId,
         confirmadosIds,
-        jogadoresPorTime
+        jogadoresPorTime,
+        {
+          prioridadeEquilibrio,
+          ...(timesTravados.length > 0 ? { timesTravados } : {}),
+        }
       );
 
       const timesFormatados: TimeEquilibrado[] = resultado.times.map(
         (t, idx) => ({
           id: t.id || idx + 1,
           nome: t.nome || `Time ${idx + 1}`,
-          cor: CORES_TIMES[idx % CORES_TIMES.length],
           mediaOvr: t.mediaOvr,
+          travado: t.travado,
           jogadores: t.jogadores.map((j) => ({
             id: j.id,
             nome: j.nome,
@@ -555,25 +567,26 @@ export default function RachaDetailClient() {
         })
       );
 
-      const deForaFormatados: JogadorTime[] = resultado.deFora.map((j) => ({
-        id: j.id,
-        nome: j.nome,
-        posicao: j.posicao,
-        nota: j.notaInicial,
-      }));
+      const deForaFormatado: GrupoDeFora | null =
+        resultado.deFora && resultado.deFora.jogadores.length > 0
+          ? {
+              nome: resultado.deFora.nome || "De fora",
+              mediaOvr: resultado.deFora.mediaOvr,
+              jogadores: resultado.deFora.jogadores.map((j) => ({
+                id: j.id,
+                nome: j.nome,
+                posicao: j.posicao,
+                nota: j.notaInicial,
+              })),
+            }
+          : null;
 
       setTeams(timesFormatados);
-      setDeFora(deForaFormatados);
+      setDeFora(deForaFormatado);
+      setAbaMobile("TIMES");
       showToast("Times equilibrados com sucesso!");
     } catch (falha) {
-      if (
-        falha instanceof ApiError &&
-        (falha.status === 401 || falha.status === 403)
-      ) {
-        clearToken();
-        router.replace("/login");
-        return;
-      }
+      if (tratarErroAuth(falha)) return;
       showToast(
         falha instanceof Error
           ? falha.message
@@ -584,7 +597,6 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Copy link
   const handleShareLink = () => {
     if (typeof window !== "undefined") {
       navigator.clipboard.writeText(window.location.href);
@@ -592,39 +604,7 @@ export default function RachaDetailClient() {
     }
   };
 
-  // Render position badge with styled background & color
-  const renderPositionBadge = (pos: string) => {
-    switch (pos) {
-      case "Goleiro":
-      case "Pivô":
-      case "Oposto":
-        return (
-          <span className={`${styles.posBadge} ${styles.posAmber}`}>{pos}</span>
-        );
-      case "Zagueiro":
-      case "Ala":
-      case "Central":
-      case "Líbero":
-        return (
-          <span className={`${styles.posBadge} ${styles.posBlue}`}>{pos}</span>
-        );
-      case "Atacante":
-      case "Ponteiro":
-        return (
-          <span className={`${styles.posBadge} ${styles.posPink}`}>{pos}</span>
-        );
-      case "Meio-Campista":
-      case "Armador":
-      case "Levantador":
-      default:
-        return (
-          <span className={`${styles.posBadge} ${styles.posGreen}`}>{pos}</span>
-        );
-    }
-  };
-
-  // Render rating stars (1-5 with half star support)
-  const renderStars = (rating: number) => {
+  const renderStars = (rating: number, playerId: string) => {
     const stars = [];
     for (let i = 1; i <= 5; i++) {
       if (rating >= i) {
@@ -641,16 +621,17 @@ export default function RachaDetailClient() {
           </svg>
         );
       } else if (rating >= i - 0.5) {
+        const gradId = `racha-half-star-${playerId}-${i}`;
         stars.push(
           <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill="none">
             <defs>
-              <linearGradient id={`half-star-${i}`}>
+              <linearGradient id={gradId}>
                 <stop offset="50%" stopColor="#facc15" />
                 <stop offset="50%" stopColor="#374151" />
               </linearGradient>
             </defs>
             <path
-              fill={`url(#half-star-${i})`}
+              fill={`url(#${gradId})`}
               d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
             />
           </svg>
@@ -680,7 +661,6 @@ export default function RachaDetailClient() {
 
   return (
     <div className={styles.container}>
-      {/* Toast Notification */}
       {toastMessage && <div className={styles.toast}>{toastMessage}</div>}
 
       {/* ── Top Header Navigation Bar ── */}
@@ -714,7 +694,6 @@ export default function RachaDetailClient() {
         </div>
 
         <div className={styles.headerRight}>
-          {/* Action Toolbar Icons (Ranking & Cronômetro ocultos nesta sprint) */}
           <div className={styles.toolbarIcons}>
             <button
               type="button"
@@ -743,7 +722,6 @@ export default function RachaDetailClient() {
             </button>
           </div>
 
-          {/* Dynamic format selector pills */}
           <div
             className={styles.formatSelector}
             role="radiogroup"
@@ -756,7 +734,7 @@ export default function RachaDetailClient() {
                 className={`${styles.formatPill} ${
                   selectedFormat === fmt ? styles.formatPillActive : ""
                 }`}
-                onClick={() => setSelectedFormat(fmt)}
+                onClick={() => handleSelectFormat(fmt)}
                 id={`format-pill-${fmt}`}
               >
                 {fmt}
@@ -766,11 +744,45 @@ export default function RachaDetailClient() {
         </div>
       </header>
 
+      {/* ── Mobile Tabs (Jogadores | Times) ── */}
+      <div
+        className={styles.mobileTabsBar}
+        role="tablist"
+        aria-label="Seções do racha"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaMobile === "JOGADORES"}
+          className={`${styles.mobileTabBtn} ${
+            abaMobile === "JOGADORES" ? styles.mobileTabBtnActive : ""
+          }`}
+          onClick={() => setAbaMobile("JOGADORES")}
+          id="mobile-tab-jogadores"
+        >
+          Jogadores ({totalCount})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaMobile === "TIMES"}
+          className={`${styles.mobileTabBtn} ${
+            abaMobile === "TIMES" ? styles.mobileTabBtnActive : ""
+          }`}
+          onClick={() => setAbaMobile("TIMES")}
+          id="mobile-tab-times"
+        >
+          {teams.length > 0 ? `Times (${teams.length})` : "Times"}
+        </button>
+      </div>
+
       {/* ── Main Content Grid (Jogadores vs Times) ── */}
       <main className={styles.mainGrid}>
         {/* Left Column: Jogadores */}
         <section
-          className={styles.columnSection}
+          className={`${styles.columnSection} ${
+            abaMobile !== "JOGADORES" ? styles.mobileHidden : ""
+          }`}
           aria-labelledby="jogadores-heading"
         >
           <div className={styles.sectionHeader}>
@@ -813,6 +825,11 @@ export default function RachaDetailClient() {
             ) : (
               players.map((player) => {
                 const proprioUsuario = ehProprioUsuario(player);
+                const temMediaAtributos = Boolean(
+                  player.mediaAtributos &&
+                    Object.keys(player.mediaAtributos).length > 0
+                );
+
                 return (
                   <div
                     key={player.id}
@@ -821,7 +838,6 @@ export default function RachaDetailClient() {
                     }`}
                     id={`player-card-${player.id}`}
                   >
-                    {/* Attendance toggle checkbox */}
                     <button
                       type="button"
                       className={`${styles.checkCircleBtn} ${
@@ -852,84 +868,100 @@ export default function RachaDetailClient() {
                       )}
                     </button>
 
-                    {/* Avatar initial circle */}
                     <div className={styles.playerAvatar}>
                       {player.name.charAt(0).toUpperCase()}
                     </div>
 
-                    {/* Player details */}
                     <div className={styles.playerInfo}>
-                      <div className={styles.playerNameRow}>
-                        <span className={styles.playerName}>{player.name}</span>
-                        <button
-                          type="button"
-                          className={styles.editBtn}
-                          onClick={() => openEditModal(player)}
-                          title="Editar jogador"
-                          aria-label={`Editar ${player.name}`}
-                          id={`edit-player-${player.id}`}
+                      <div className={styles.playerTopRow}>
+                        <span
+                          className={styles.playerName}
+                          title={player.name}
                         >
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                          {player.name}
+                        </span>
+                        <div className={styles.playerActions}>
+                          <button
+                            type="button"
+                            className={styles.rateBtn}
+                            onClick={() => abrirModalAvaliacao(player, false)}
+                            disabled={proprioUsuario}
+                            title={
+                              proprioUsuario
+                                ? "Você não pode avaliar a si mesmo"
+                                : `Avaliar ${player.name}`
+                            }
+                            aria-label={`Avaliar ${player.name}`}
+                            id={`rate-player-${player.id}`}
                           >
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.deleteBtn}
-                          onClick={() => handleDeletePlayer(player)}
-                          disabled={salvandoJogador}
-                          title="Excluir jogador"
-                          aria-label={`Excluir ${player.name}`}
-                          id={`delete-player-${player.id}`}
-                        >
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                            ★ Avaliar
+                          </button>
+                          {proprioUsuario && temMediaAtributos && (
+                            <button
+                              type="button"
+                              className={styles.attrViewBtn}
+                              onClick={() => abrirModalAvaliacao(player, true)}
+                              title="Ver seus atributos médios"
+                              aria-label={`Ver atributos de ${player.name}`}
+                              id={`view-attrs-${player.id}`}
+                            >
+                              Atributos
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={styles.editBtn}
+                            onClick={() => openEditModal(player)}
+                            title="Editar jogador"
+                            aria-label={`Editar ${player.name}`}
+                            id={`edit-player-${player.id}`}
                           >
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                            <path d="M10 11v6M14 11v6" />
-                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.rateBtn}
-                          onClick={() => abrirModalAvaliacao(player)}
-                          disabled={proprioUsuario}
-                          title={
-                            proprioUsuario
-                              ? "Você não pode avaliar a si mesmo"
-                              : `Avaliar ${player.name}`
-                          }
-                          aria-label={`Avaliar ${player.name}`}
-                          id={`rate-player-${player.id}`}
-                        >
-                          ★ Avaliar
-                        </button>
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.deleteBtn}
+                            onClick={() => handleDeletePlayer(player)}
+                            disabled={salvandoJogador}
+                            title="Excluir jogador"
+                            aria-label={`Excluir ${player.name}`}
+                            id={`delete-player-${player.id}`}
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                              <path d="M10 11v6M14 11v6" />
+                              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
-                      {renderPositionBadge(player.position)}
-                    </div>
 
-                    {/* Star rating (OVR) on the right */}
-                    <div className={styles.playerRatingRight}>
-                      {renderStars(player.rating)}
+                      <div className={styles.playerBottomRow}>
+                        <PositionBadge posicao={player.position} />
+                        {renderStars(player.rating, player.id)}
+                      </div>
                     </div>
                   </div>
                 );
@@ -940,7 +972,9 @@ export default function RachaDetailClient() {
 
         {/* Right Column: Times */}
         <section
-          className={styles.columnSection}
+          className={`${styles.columnSection} ${
+            abaMobile !== "TIMES" ? styles.mobileHidden : ""
+          }`}
           aria-labelledby="times-heading"
         >
           <div className={styles.sectionHeader}>
@@ -948,6 +982,42 @@ export default function RachaDetailClient() {
               Times
             </h2>
             <div className={styles.timesHeaderActions}>
+              <div
+                className={styles.prioritySelector}
+                role="radiogroup"
+                aria-label="Prioridade de equilíbrio"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={prioridadeEquilibrio === "POSICAO_E_NOTA"}
+                  className={`${styles.priorityPill} ${
+                    prioridadeEquilibrio === "POSICAO_E_NOTA"
+                      ? styles.priorityPillActive
+                      : ""
+                  }`}
+                  onClick={() => setPrioridadeEquilibrio("POSICAO_E_NOTA")}
+                  disabled={equilibrandoTimes}
+                  id="prioridade-posicao-nota"
+                >
+                  Posição + Nota
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={prioridadeEquilibrio === "APENAS_NOTA"}
+                  className={`${styles.priorityPill} ${
+                    prioridadeEquilibrio === "APENAS_NOTA"
+                      ? styles.priorityPillActive
+                      : ""
+                  }`}
+                  onClick={() => setPrioridadeEquilibrio("APENAS_NOTA")}
+                  disabled={equilibrandoTimes}
+                  id="prioridade-apenas-nota"
+                >
+                  Apenas Nota
+                </button>
+              </div>
               <button
                 type="button"
                 className={styles.btnPrimaryGreen}
@@ -964,7 +1034,7 @@ export default function RachaDetailClient() {
             times={teams}
             deFora={deFora}
             carregando={equilibrandoTimes}
-            renderPositionBadge={renderPositionBadge}
+            onToggleTravarTime={handleToggleTravarTime}
           />
         </section>
       </main>
@@ -972,6 +1042,8 @@ export default function RachaDetailClient() {
       {/* ── Avaliar Jogador Modal ── */}
       <AvaliarJogadorModal
         aberto={Boolean(avaliandoPlayer)}
+        esporte={esporteChave}
+        somenteLeitura={avaliandoSomenteLeitura}
         jogador={
           avaliandoPlayer
             ? {
@@ -979,6 +1051,11 @@ export default function RachaDetailClient() {
                 nome: avaliandoPlayer.name,
                 posicao: avaliandoPlayer.position,
                 notaAtual: avaliandoPlayer.rating,
+                minhaNota: avaliandoPlayer.minhaNota,
+                meuTipoAvaliacao: avaliandoPlayer.meuTipoAvaliacao,
+                meusAtributos: avaliandoPlayer.meusAtributos,
+                mediaAtributos: avaliandoPlayer.mediaAtributos,
+                totalAvaliacoes: avaliandoPlayer.totalAvaliacoes,
               }
             : null
         }
@@ -1022,8 +1099,8 @@ export default function RachaDetailClient() {
                   onChange={(e) => setFormPosition(e.target.value)}
                 >
                   {posicoesDisponiveis.map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
+                    <option key={pos.codigo} value={pos.codigo}>
+                      {pos.label}
                     </option>
                   ))}
                 </select>
@@ -1031,14 +1108,14 @@ export default function RachaDetailClient() {
 
               <div className={styles.inputGroup}>
                 <label htmlFor="add-rating">
-                  Nível Inicial (1 a 5 estrelas): {formRating}★
+                  Nível Inicial (0.5 a 5.0 estrelas): {formRating.toFixed(1)}★
                 </label>
                 <input
                   id="add-rating"
                   type="range"
-                  min="1"
+                  min="0.5"
                   max="5"
-                  step="1"
+                  step="0.5"
                   value={formRating}
                   disabled={salvandoJogador}
                   onChange={(e) => setFormRating(parseFloat(e.target.value))}
@@ -1106,28 +1183,17 @@ export default function RachaDetailClient() {
                   onChange={(e) => setFormPosition(e.target.value)}
                 >
                   {posicoesDisponiveis.map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
+                    <option key={pos.codigo} value={pos.codigo}>
+                      {pos.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className={styles.inputGroup}>
-                <label htmlFor="edit-rating">
-                  Nível (1 a 5 estrelas): {formRating}★
-                </label>
-                <input
-                  id="edit-rating"
-                  type="range"
-                  min="1"
-                  max="5"
-                  step="1"
-                  value={formRating}
-                  disabled={salvandoJogador}
-                  onChange={(e) => setFormRating(parseFloat(e.target.value))}
-                />
-              </div>
+              <p className={styles.editHintText}>
+                Alterar a posição recalcula automaticamente o OVR das avaliações
+                avançadas recebidas pelo jogador.
+              </p>
 
               {erroModal && (
                 <p className={styles.modalError} role="alert">

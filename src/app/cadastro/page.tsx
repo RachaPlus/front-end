@@ -204,7 +204,7 @@ export default function CadastroPage() {
 
           <div className={styles.header}>
             <h1 className={styles.title}>Criar conta</h1>
-            <p className={styles.subtitle}>Cadastre-se para organizar suas rachas</p>
+            <p className={styles.subtitle}>Cadastre-se para organizar seus rachas</p>
           </div>
 
           <form className={styles.form} noValidate onSubmit={handleSubmit}>

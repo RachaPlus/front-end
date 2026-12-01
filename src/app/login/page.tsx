@@ -122,7 +122,7 @@ export default function LoginPage() {
 
           <div className={styles.header}>
             <h1 className={styles.title}>Entrar</h1>
-            <p className={styles.subtitle}>Entre para gerenciar suas rachas</p>
+            <p className={styles.subtitle}>Entre para gerenciar seus rachas</p>
           </div>
 
           <form className={styles.form} noValidate onSubmit={handleSubmit}>
