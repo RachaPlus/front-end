@@ -1,5 +1,14 @@
-import { apiRequest, ApiError } from "./apiClient";
+import { apiRequest } from "./apiClient";
 import { DEMO_USERNAME, isDemoToken } from "./tokenService";
+import {
+  identificarEsporte,
+  normalizarCodigoPosicao,
+} from "../constants/posicoes";
+import { calcularOvrPonderado } from "../constants/atributosEsporte";
+import { equilibrarTimesDemo } from "../utils/equilibrioDemo";
+
+export type TipoAvaliacao = "GERAL" | "AVANCADA";
+export type PrioridadeEquilibrio = "POSICAO_E_NOTA" | "APENAS_NOTA";
 
 export interface Racha {
   id: string;
@@ -18,6 +27,12 @@ export interface MembroRacha {
   nome: string;
   posicao: string;
   notaInicial: number;
+  minhaNota?: number;
+  meuTipoAvaliacao?: TipoAvaliacao;
+  meusAtributos?: Record<string, number>;
+  mediaAtributos?: Record<string, number>;
+  totalAvaliacoes?: number;
+  papel?: string;
   userId?: string;
   username?: string;
 }
@@ -25,11 +40,22 @@ export interface MembroRacha {
 export interface SalvarMembroDTO {
   nome: string;
   posicao: string;
-  notaInicial: number;
+  notaInicial?: number;
 }
+
+export type PayloadAvaliacao =
+  | { tipo: "GERAL"; nota: number }
+  | { tipo: "AVANCADA"; atributos: Record<string, number> };
 
 export interface TimeEquilibradoAPI {
   id: number;
+  nome: string;
+  mediaOvr: number;
+  travado: boolean;
+  jogadores: MembroRacha[];
+}
+
+export interface GrupoDeForaAPI {
   nome: string;
   mediaOvr: number;
   jogadores: MembroRacha[];
@@ -37,7 +63,13 @@ export interface TimeEquilibradoAPI {
 
 export interface ResultadoEquilibrioTimes {
   times: TimeEquilibradoAPI[];
-  deFora: MembroRacha[];
+  deFora: GrupoDeForaAPI | null;
+}
+
+export interface EquilibrarTimesOpcoes {
+  timesTravados?: string[][];
+  partidasJogadas?: Record<string, number>;
+  prioridadeEquilibrio?: PrioridadeEquilibrio;
 }
 
 type Bruto = Record<string, unknown>;
@@ -56,7 +88,43 @@ function texto(valor: unknown): string | undefined {
 }
 
 function numero(valor: unknown): number | undefined {
-  return typeof valor === "number" ? valor : undefined;
+  if (typeof valor === "number" && !Number.isNaN(valor)) return valor;
+  if (typeof valor === "string" && valor.trim() !== "") {
+    const convertido = Number(valor);
+    if (!Number.isNaN(convertido)) return convertido;
+  }
+  return undefined;
+}
+
+function arredondar1Casa(valor: number): number {
+  return Number(valor.toFixed(1));
+}
+
+function converterMapaAtributos(
+  bruto: unknown
+): Record<string, number> | undefined {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) {
+    return undefined;
+  }
+  const resultado: Record<string, number> = {};
+  for (const [chave, valor] of Object.entries(bruto as Bruto)) {
+    const num = numero(valor);
+    if (num !== undefined) {
+      resultado[chave] = arredondar1Casa(num);
+    }
+  }
+  return Object.keys(resultado).length > 0 ? resultado : undefined;
+}
+
+function converterTipoAvaliacao(valor: unknown): TipoAvaliacao | undefined {
+  if (valor === "GERAL" || valor === "AVANCADA") return valor;
+  return undefined;
+}
+
+function calcularMediaJogadores(jogadores: MembroRacha[]): number {
+  if (jogadores.length === 0) return 0;
+  const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
+  return arredondar1Casa(soma / jogadores.length);
 }
 
 const ESPORTES_EXIBICAO: Record<string, string> = {
@@ -159,49 +227,49 @@ function gerarMembrosIniciaisDemo(esporte: string): MembroRacha[] {
   const chave = esporte.toLowerCase();
   if (chave.includes("basquet")) {
     return [
-      { id: "m-b1", nome: DEMO_USERNAME, posicao: "Armador", notaInicial: 4.5, userId: "demo-user-id", username: DEMO_USERNAME },
-      { id: "m-b2", nome: "Lucas", posicao: "Ala", notaInicial: 4.0 },
-      { id: "m-b3", nome: "Mateus", posicao: "Pivô", notaInicial: 4.5 },
-      { id: "m-b4", nome: "Rafael", posicao: "Armador", notaInicial: 5.0 },
-      { id: "m-b5", nome: "Gabriel", posicao: "Ala", notaInicial: 3.5 },
-      { id: "m-b6", nome: "Pedro", posicao: "Pivô", notaInicial: 4.0 },
-      { id: "m-b7", nome: "Bruno", posicao: "Ala", notaInicial: 3.5 },
-      { id: "m-b8", nome: "Thiago", posicao: "Armador", notaInicial: 4.0 },
-      { id: "m-b9", nome: "Diego", posicao: "Ala", notaInicial: 4.5 },
-      { id: "m-b10", nome: "Gustavo", posicao: "Pivô", notaInicial: 3.5 },
+      { id: "m-b1", nome: DEMO_USERNAME, posicao: "ARMADOR", notaInicial: 4.5, totalAvaliacoes: 1, papel: "ADMIN", userId: "demo-user-id", username: DEMO_USERNAME },
+      { id: "m-b2", nome: "Lucas", posicao: "ALA", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b3", nome: "Mateus", posicao: "PIVO", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b4", nome: "Rafael", posicao: "ARMADOR", notaInicial: 5.0, totalAvaliacoes: 2, papel: "PLAYER" },
+      { id: "m-b5", nome: "Gabriel", posicao: "ALA", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b6", nome: "Pedro", posicao: "PIVO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b7", nome: "Bruno", posicao: "ALA", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b8", nome: "Thiago", posicao: "ARMADOR", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b9", nome: "Diego", posicao: "ALA", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-b10", nome: "Gustavo", posicao: "PIVO", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
     ];
   }
   if (chave.includes("volei") || chave.includes("vôlei")) {
     return [
-      { id: "m-v1", nome: DEMO_USERNAME, posicao: "Levantador", notaInicial: 4.5, userId: "demo-user-id", username: DEMO_USERNAME },
-      { id: "m-v2", nome: "André", posicao: "Ponteiro", notaInicial: 4.0 },
-      { id: "m-v3", nome: "Carlos", posicao: "Central", notaInicial: 4.5 },
-      { id: "m-v4", nome: "Rodrigo", posicao: "Oposto", notaInicial: 5.0 },
-      { id: "m-v5", nome: "Marcos", posicao: "Líbero", notaInicial: 4.0 },
-      { id: "m-v6", nome: "Vitor", posicao: "Ponteiro", notaInicial: 3.5 },
-      { id: "m-v7", nome: "Henrique", posicao: "Levantador", notaInicial: 4.0 },
-      { id: "m-v8", nome: "Caio", posicao: "Central", notaInicial: 4.0 },
-      { id: "m-v9", nome: "Leonardo", posicao: "Oposto", notaInicial: 4.5 },
-      { id: "m-v10", nome: "Daniel", posicao: "Líbero", notaInicial: 3.5 },
-      { id: "m-v11", nome: "Igor", posicao: "Ponteiro", notaInicial: 4.0 },
-      { id: "m-v12", nome: "Renan", posicao: "Central", notaInicial: 3.5 },
+      { id: "m-v1", nome: DEMO_USERNAME, posicao: "LEVANTADOR", notaInicial: 4.5, totalAvaliacoes: 1, papel: "ADMIN", userId: "demo-user-id", username: DEMO_USERNAME },
+      { id: "m-v2", nome: "André", posicao: "PONTEIRO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v3", nome: "Carlos", posicao: "CENTRAL", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v4", nome: "Rodrigo", posicao: "OPOSTO", notaInicial: 5.0, totalAvaliacoes: 2, papel: "PLAYER" },
+      { id: "m-v5", nome: "Marcos", posicao: "LIBERO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v6", nome: "Vitor", posicao: "PONTEIRO", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v7", nome: "Henrique", posicao: "LEVANTADOR", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v8", nome: "Caio", posicao: "CENTRAL", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v9", nome: "Leonardo", posicao: "OPOSTO", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v10", nome: "Daniel", posicao: "LIBERO", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v11", nome: "Igor", posicao: "PONTEIRO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+      { id: "m-v12", nome: "Renan", posicao: "CENTRAL", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
     ];
   }
   return [
-    { id: "m-f1", nome: DEMO_USERNAME, posicao: "Meio-Campista", notaInicial: 4.5, userId: "demo-user-id", username: DEMO_USERNAME },
-    { id: "m-f2", nome: "Carlos", posicao: "Atacante", notaInicial: 4.0 },
-    { id: "m-f3", nome: "Bruno", posicao: "Zagueiro", notaInicial: 3.5 },
-    { id: "m-f4", nome: "Gabriel", posicao: "Goleiro", notaInicial: 4.5 },
-    { id: "m-f5", nome: "Ricardo", posicao: "Goleiro", notaInicial: 4.0 },
-    { id: "m-f6", nome: "Fernando", posicao: "Meio-Campista", notaInicial: 4.0 },
-    { id: "m-f7", nome: "Lucas", posicao: "Atacante", notaInicial: 4.5 },
-    { id: "m-f8", nome: "Matheus", posicao: "Zagueiro", notaInicial: 4.0 },
-    { id: "m-f9", nome: "Diego", posicao: "Meio-Campista", notaInicial: 3.5 },
-    { id: "m-f10", nome: "Rafael", posicao: "Atacante", notaInicial: 5.0 },
-    { id: "m-f11", nome: "Gustavo", posicao: "Zagueiro", notaInicial: 3.5 },
-    { id: "m-f12", nome: "Thiago", posicao: "Meio-Campista", notaInicial: 4.0 },
-    { id: "m-f13", nome: "Felipe", posicao: "Atacante", notaInicial: 4.0 },
-    { id: "m-f14", nome: "Leonardo", posicao: "Zagueiro", notaInicial: 3.0 },
+    { id: "m-f1", nome: DEMO_USERNAME, posicao: "MEIO_CAMPISTA", notaInicial: 4.5, totalAvaliacoes: 1, papel: "ADMIN", userId: "demo-user-id", username: DEMO_USERNAME },
+    { id: "m-f2", nome: "Carlos", posicao: "ATACANTE", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f3", nome: "Bruno", posicao: "ZAGUEIRO", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f4", nome: "Gabriel", posicao: "GOLEIRO", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f5", nome: "Ricardo", posicao: "GOLEIRO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f6", nome: "Fernando", posicao: "MEIO_CAMPISTA", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f7", nome: "Lucas", posicao: "ATACANTE", notaInicial: 4.5, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f8", nome: "Matheus", posicao: "ZAGUEIRO", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f9", nome: "Diego", posicao: "MEIO_CAMPISTA", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f10", nome: "Rafael", posicao: "ATACANTE", notaInicial: 5.0, totalAvaliacoes: 2, papel: "PLAYER" },
+    { id: "m-f11", nome: "Gustavo", posicao: "ZAGUEIRO", notaInicial: 3.5, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f12", nome: "Thiago", posicao: "MEIO_CAMPISTA", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f13", nome: "Felipe", posicao: "ATACANTE", notaInicial: 4.0, totalAvaliacoes: 1, papel: "PLAYER" },
+    { id: "m-f14", nome: "Leonardo", posicao: "ZAGUEIRO", notaInicial: 3.0, totalAvaliacoes: 1, papel: "PLAYER" },
   ];
 }
 
@@ -227,7 +295,10 @@ function obterMembrosDemo(rachaId: string): MembroRacha[] {
   const chave = `${DEMO_MEMBERS_PREFIX}${rachaId}`;
   try {
     const salvo = localStorage.getItem(chave);
-    if (salvo) return JSON.parse(salvo) as MembroRacha[];
+    if (salvo) {
+      const parsed = JSON.parse(salvo) as Bruto[];
+      return parsed.map((m) => normalizarMembro(m));
+    }
   } catch {
     // ignore
   }
@@ -246,7 +317,7 @@ function salvarMembrosDemo(rachaId: string, membros: MembroRacha[]) {
   salvarRachasDemo(rachas);
 }
 
-// GET /api/v1/rachas  →  lista de rachas (array ou página { content: [...] })
+// GET /api/v1/rachas → lista de rachas (array ou página { content: [...] })
 export async function listarRachas(token: string): Promise<Racha[]> {
   if (isDemoToken(token)) {
     return obterRachasDemo();
@@ -276,7 +347,7 @@ export interface NovaRacha {
   esporte: string;
 }
 
-// POST /api/v1/rachas  →  { nome, descricao, esporte }
+// POST /api/v1/rachas → { nome, descricao, esporte }
 export async function criarRacha(
   token: string,
   dados: NovaRacha
@@ -321,23 +392,20 @@ export async function criarRacha(
 
 export const createRacha = criarRacha;
 
-function normalizarMembro(bruto: Bruto): MembroRacha {
+export function normalizarMembro(bruto: Bruto): MembroRacha {
   const notaBruta = pegar(bruto, [
+    "nota",
     "ovr",
     "mediaAvaliacao",
     "notaMedia",
     "notaAtual",
     "notaInicial",
-    "nota",
     "rating",
     "nivel",
   ]);
-  const notaConvertida =
-    typeof notaBruta === "number"
-      ? Number(notaBruta.toFixed(1))
-      : typeof notaBruta === "string" && !Number.isNaN(Number(notaBruta))
-        ? Number(Number(notaBruta).toFixed(1))
-        : 4;
+  const notaConvertida = numero(notaBruta);
+  const minhaNotaConvertida = numero(pegar(bruto, ["minhaNota"]));
+  const totalAvaliacoesConvertido = numero(pegar(bruto, ["totalAvaliacoes"]));
 
   const usuarioObj =
     bruto["usuario"] && typeof bruto["usuario"] === "object"
@@ -347,17 +415,30 @@ function normalizarMembro(bruto: Bruto): MembroRacha {
         : undefined;
 
   const userIdBruto =
-    pegar(bruto, ["userId", "usuarioId"]) ??
+    pegar(bruto, ["usuarioId", "userId"]) ??
     (usuarioObj ? pegar(usuarioObj, ["id", "uuid"]) : undefined);
   const usernameBruto =
     pegar(bruto, ["username"]) ??
-    (usuarioObj ? pegar(usuarioObj, ["username", "nome"]) : undefined);
+    (usuarioObj ? pegar(usuarioObj, ["username", "nomeUsuario", "nome"]) : undefined);
+
+  const posicaoBruta = texto(pegar(bruto, ["posicao", "position"]));
 
   return {
     id: String(pegar(bruto, ["id", "memberId", "membroId", "uuid"]) ?? ""),
-    nome: texto(pegar(bruto, ["nome", "name", "username"])) ?? "Jogador",
-    posicao: texto(pegar(bruto, ["posicao", "position"])) ?? "",
-    notaInicial: notaConvertida,
+    nome:
+      texto(pegar(bruto, ["nomeJogador", "nome", "name", "username"])) ??
+      "Jogador",
+    posicao: normalizarCodigoPosicao(posicaoBruta),
+    notaInicial: notaConvertida !== undefined ? arredondar1Casa(notaConvertida) : 0,
+    minhaNota:
+      minhaNotaConvertida !== undefined
+        ? arredondar1Casa(minhaNotaConvertida)
+        : undefined,
+    meuTipoAvaliacao: converterTipoAvaliacao(pegar(bruto, ["meuTipoAvaliacao"])),
+    meusAtributos: converterMapaAtributos(bruto["meusAtributos"]),
+    mediaAtributos: converterMapaAtributos(bruto["mediaAtributos"]),
+    totalAvaliacoes: totalAvaliacoesConvertido,
+    papel: texto(pegar(bruto, ["papel", "role"])),
     userId: userIdBruto !== undefined ? String(userIdBruto) : undefined,
     username: texto(usernameBruto),
   };
@@ -408,12 +489,18 @@ export async function adicionarMembro(
   rachaId: string,
   dados: SalvarMembroDTO
 ): Promise<MembroRacha> {
+  const posicaoCodigo = normalizarCodigoPosicao(dados.posicao);
+  const notaInicial =
+    dados.notaInicial !== undefined ? arredondar1Casa(dados.notaInicial) : 3.0;
+
   if (isDemoToken(token)) {
     const novo: MembroRacha = {
       id: `m-${Date.now()}`,
       nome: dados.nome,
-      posicao: dados.posicao,
-      notaInicial: Number(dados.notaInicial.toFixed(1)),
+      posicao: posicaoCodigo,
+      notaInicial,
+      totalAvaliacoes: 0,
+      papel: "PLAYER",
     };
     const atuais = obterMembrosDemo(rachaId);
     salvarMembrosDemo(rachaId, [...atuais, novo]);
@@ -426,14 +513,14 @@ export async function adicionarMembro(
       method: "POST",
       body: JSON.stringify({
         nome: dados.nome,
-        posicao: dados.posicao,
-        notaInicial: dados.notaInicial,
+        posicao: posicaoCodigo,
+        notaInicial,
       }),
     },
     token
   );
 
-  return normalizarMembro(((data ?? dados) as unknown) as Bruto);
+  return normalizarMembro(((data ?? { ...dados, posicao: posicaoCodigo, notaInicial }) as unknown) as Bruto);
 }
 
 export async function atualizarMembro(
@@ -442,18 +529,39 @@ export async function atualizarMembro(
   memberId: string,
   dados: SalvarMembroDTO
 ): Promise<MembroRacha> {
+  const posicaoCodigo = normalizarCodigoPosicao(dados.posicao);
+
   if (isDemoToken(token)) {
     const atuais = obterMembrosDemo(rachaId);
-    const atualizado: MembroRacha = {
+    let atualizado: MembroRacha = {
       id: memberId,
       nome: dados.nome,
-      posicao: dados.posicao,
-      notaInicial: Number(dados.notaInicial.toFixed(1)),
+      posicao: posicaoCodigo,
+      notaInicial: dados.notaInicial ?? 3.0,
     };
-    salvarMembrosDemo(
-      rachaId,
-      atuais.map((m) => (m.id === memberId ? { ...m, ...atualizado } : m))
-    );
+
+    const novosMembros = atuais.map((m) => {
+      if (m.id !== memberId) return m;
+      let novaNota = m.notaInicial;
+      let novaMinhaNota = m.minhaNota;
+      if (m.meuTipoAvaliacao === "AVANCADA" && m.meusAtributos) {
+        const ponderada = calcularOvrPonderado(posicaoCodigo, m.meusAtributos);
+        if (ponderada !== null) {
+          novaNota = ponderada;
+          novaMinhaNota = ponderada;
+        }
+      }
+      atualizado = {
+        ...m,
+        nome: dados.nome,
+        posicao: posicaoCodigo,
+        notaInicial: novaNota,
+        minhaNota: novaMinhaNota,
+      };
+      return atualizado;
+    });
+
+    salvarMembrosDemo(rachaId, novosMembros);
     return atualizado;
   }
 
@@ -463,14 +571,13 @@ export async function atualizarMembro(
       method: "PUT",
       body: JSON.stringify({
         nome: dados.nome,
-        posicao: dados.posicao,
-        notaInicial: dados.notaInicial,
+        posicao: posicaoCodigo,
       }),
     },
     token
   );
 
-  return normalizarMembro(((data ?? { ...dados, id: memberId }) as unknown) as Bruto);
+  return normalizarMembro(((data ?? { ...dados, id: memberId, posicao: posicaoCodigo }) as unknown) as Bruto);
 }
 
 export async function removerMembro(
@@ -500,148 +607,121 @@ export async function avaliarMembro(
   token: string,
   rachaId: string,
   memberId: string,
-  nota: number
-): Promise<number> {
+  payload: PayloadAvaliacao
+): Promise<MembroRacha> {
   if (isDemoToken(token)) {
     const atuais = obterMembrosDemo(rachaId);
-    let novoOvr = Number(nota.toFixed(1));
+    let resultado: MembroRacha | null = null;
+
     const atualizados = atuais.map((m) => {
       if (m.id !== memberId) return m;
-      novoOvr = Number(((m.notaInicial + nota) / 2).toFixed(1));
-      return { ...m, notaInicial: novoOvr };
+
+      const notaDaAvaliacao =
+        payload.tipo === "AVANCADA"
+          ? (calcularOvrPonderado(m.posicao, payload.atributos) ?? m.notaInicial)
+          : arredondar1Casa(payload.nota);
+
+      const jaAvaliou = m.minhaNota !== undefined;
+      const qtdAnterior = m.totalAvaliacoes ?? 0;
+      const novoTotal = jaAvaliou ? Math.max(1, qtdAnterior) : qtdAnterior + 1;
+
+      let novoOvr = notaDaAvaliacao;
+      if (qtdAnterior > 0) {
+        if (jaAvaliou) {
+          const baseOutros =
+            qtdAnterior > 1
+              ? (m.notaInicial * qtdAnterior - (m.minhaNota ?? notaDaAvaliacao)) /
+                (qtdAnterior - 1)
+              : notaDaAvaliacao;
+          novoOvr = arredondar1Casa(
+            (baseOutros * Math.max(0, qtdAnterior - 1) + notaDaAvaliacao) /
+              novoTotal
+          );
+        } else {
+          novoOvr = arredondar1Casa(
+            (m.notaInicial * qtdAnterior + notaDaAvaliacao) / novoTotal
+          );
+        }
+      }
+      novoOvr = Math.min(5, Math.max(0.5, novoOvr));
+
+      resultado = {
+        ...m,
+        notaInicial: novoOvr,
+        minhaNota: notaDaAvaliacao,
+        meuTipoAvaliacao: payload.tipo,
+        meusAtributos:
+          payload.tipo === "AVANCADA" ? { ...payload.atributos } : undefined,
+        mediaAtributos:
+          payload.tipo === "AVANCADA" ? { ...payload.atributos } : undefined,
+        totalAvaliacoes: novoTotal,
+      };
+      return resultado;
     });
+
     salvarMembrosDemo(rachaId, atualizados);
-    return novoOvr;
-  }
-
-  const payload = JSON.stringify({
-    nota,
-    rating: nota,
-    valor: nota,
-    estrelas: nota,
-  });
-
-  const rotasTentativa = [
-    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacoes`,
-    `/api/v1/rachas/${rachaId}/members/${memberId}/ratings`,
-    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliar`,
-  ];
-
-  let ultimoErro: unknown;
-
-  for (const rota of rotasTentativa) {
-    try {
-      const data = await apiRequest<unknown>(
-        rota,
-        {
-          method: "POST",
-          body: payload,
-        },
-        token
-      );
-
-      if (typeof data === "number") {
-        return Number(data.toFixed(1));
-      }
-
-      if (data && typeof data === "object") {
-        const obj = data as Bruto;
-        const ovrBruto = pegar(obj, [
-          "ovr",
-          "novaMedia",
-          "mediaAvaliacao",
-          "notaMedia",
-          "notaAtual",
-          "notaInicial",
-          "media",
-          "nota",
-          "rating",
-        ]);
-        if (typeof ovrBruto === "number") {
-          return Number(ovrBruto.toFixed(1));
-        }
-        if (typeof ovrBruto === "string" && !Number.isNaN(Number(ovrBruto))) {
-          return Number(Number(ovrBruto).toFixed(1));
-        }
-      }
-
-      return Number(nota.toFixed(1));
-    } catch (erro) {
-      ultimoErro = erro;
-      // Se a rota específica retornar 404, tenta a próxima variação
-      if (erro instanceof ApiError && erro.status === 404) {
-        continue;
-      }
-      throw erro;
+    if (!resultado) {
+      throw new Error("Jogador não encontrado.");
     }
+    return resultado;
   }
 
-  throw ultimoErro ?? new Error("Não foi possível registrar a avaliação.");
+  const data = await apiRequest<unknown>(
+    `/api/v1/rachas/${rachaId}/members/${memberId}/avaliacao`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+
+  return normalizarMembro((data ?? {}) as Bruto);
 }
 
 export async function equilibrarTimes(
   token: string,
   rachaId: string,
-  memberIds: string[],
-  jogadoresPorTime: number
+  jogadoresConfirmadosIds: string[],
+  jogadoresPorTime: number,
+  opcoes?: EquilibrarTimesOpcoes
 ): Promise<ResultadoEquilibrioTimes> {
   if (isDemoToken(token)) {
-    const todos = obterMembrosDemo(rachaId);
-    const setIds = new Set(memberIds);
-    const confirmados = todos.filter((m) => setIds.has(m.id));
-    const qtdTimes = Math.max(2, Math.floor(confirmados.length / jogadoresPorTime));
-    const capacidadeTotal = qtdTimes * jogadoresPorTime;
-
-    const ordenados = [...confirmados].sort(
-      (a, b) => b.notaInicial - a.notaInicial
-    );
-    const entram = ordenados.slice(0, capacidadeTotal);
-    const deFora = ordenados.slice(capacidadeTotal);
-
-    const buckets: MembroRacha[][] = Array.from({ length: qtdTimes }, () => []);
-    entram.forEach((jogador) => {
-      let menorIdx = 0;
-      let menorSoma = Infinity;
-      buckets.forEach((b, idx) => {
-        if (b.length >= jogadoresPorTime) return;
-        const soma = b.reduce((acc, item) => acc + item.notaInicial, 0);
-        if (soma < menorSoma) {
-          menorSoma = soma;
-          menorIdx = idx;
-        }
-      });
-      buckets[menorIdx].push(jogador);
+    const racha = obterRachasDemo().find((r) => r.id === rachaId);
+    const esporte = identificarEsporte(racha?.esporte);
+    return equilibrarTimesDemo({
+      todos: obterMembrosDemo(rachaId),
+      confirmadosIds: jogadoresConfirmadosIds,
+      jogadoresPorTime,
+      esporte,
+      timesTravados: opcoes?.timesTravados,
+      partidasJogadas: opcoes?.partidasJogadas,
+      prioridadeEquilibrio: opcoes?.prioridadeEquilibrio,
     });
+  }
 
-    const times: TimeEquilibradoAPI[] = buckets.map((jogadores, idx) => {
-      const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
-      const mediaOvr =
-        jogadores.length > 0 ? Number((soma / jogadores.length).toFixed(1)) : 0;
-      return {
-        id: idx + 1,
-        nome: `Time ${idx + 1}`,
-        mediaOvr,
-        jogadores,
-      };
-    });
+  const body: Record<string, unknown> = {
+    jogadoresConfirmadosIds,
+    jogadoresPorTime,
+  };
 
-    return { times, deFora };
+  if (opcoes?.timesTravados && opcoes.timesTravados.length > 0) {
+    body.timesTravados = opcoes.timesTravados;
+  }
+  if (
+    opcoes?.partidasJogadas &&
+    Object.keys(opcoes.partidasJogadas).length > 0
+  ) {
+    body.partidasJogadas = opcoes.partidasJogadas;
+  }
+  if (opcoes?.prioridadeEquilibrio) {
+    body.prioridadeEquilibrio = opcoes.prioridadeEquilibrio;
   }
 
   const data = await apiRequest<unknown>(
     `/api/v1/rachas/${rachaId}/equilibrar-times`,
     {
       method: "POST",
-      body: JSON.stringify({
-        memberIds,
-        membrosIds: memberIds,
-        jogadoresIds: memberIds,
-        playerIds: memberIds,
-        jogadoresConfirmadosIds: memberIds,
-        jogadoresPorTime,
-        tamanhoTime: jogadoresPorTime,
-        playersPerTeam: jogadoresPorTime,
-      }),
+      body: JSON.stringify(body),
     },
     token
   );
@@ -661,48 +741,58 @@ export async function equilibrarTimes(
       ? jogadoresBrutos.map((j) => normalizarMembro(j as Bruto))
       : [];
 
-    const mediaBruta = pegar(tObj, [
-      "media",
-      "mediaOvr",
-      "ovrMedio",
-      "avgRating",
-      "mediaNota",
-    ]);
-    let mediaOvr =
-      typeof mediaBruta === "number"
-        ? Number(mediaBruta.toFixed(1))
-        : typeof mediaBruta === "string" && !Number.isNaN(Number(mediaBruta))
-          ? Number(Number(mediaBruta).toFixed(1))
-          : 0;
-
-    if (!mediaOvr && jogadores.length > 0) {
-      const soma = jogadores.reduce((acc, j) => acc + j.notaInicial, 0);
-      mediaOvr = Number((soma / jogadores.length).toFixed(1));
-    }
+    const mediaExtraida = numero(
+      pegar(tObj, ["mediaNota", "mediaOvr", "ovrMedio", "avgRating", "media"])
+    );
+    const mediaOvr =
+      mediaExtraida !== undefined
+        ? arredondar1Casa(mediaExtraida)
+        : calcularMediaJogadores(jogadores);
 
     return {
       id: numero(pegar(tObj, ["id", "numero"])) ?? idx + 1,
       nome:
         texto(pegar(tObj, ["nome", "name", "titulo"])) ?? `Time ${idx + 1}`,
       mediaOvr,
+      travado: Boolean(tObj["travado"]),
       jogadores,
     };
   });
 
-  const deForaBruto =
-    pegar(obj, [
-      "deFora",
-      "reservas",
-      "sobra",
-      "excedentes",
-      "jogadoresDeFora",
-      "semTime",
-      "bench",
-      "out",
-    ]) ?? [];
-  const deFora = Array.isArray(deForaBruto)
-    ? deForaBruto.map((j) => normalizarMembro(j as Bruto))
-    : [];
+  const deForaBruto = obj["deFora"];
+  let deFora: GrupoDeForaAPI | null = null;
+
+  if (Array.isArray(deForaBruto)) {
+    const jogadores = deForaBruto.map((j) => normalizarMembro(j as Bruto));
+    if (jogadores.length > 0) {
+      deFora = {
+        nome: "De fora",
+        mediaOvr: calcularMediaJogadores(jogadores),
+        jogadores,
+      };
+    }
+  } else if (deForaBruto && typeof deForaBruto === "object") {
+    const dObj = deForaBruto as Bruto;
+    const jogadoresBrutos =
+      pegar(dObj, ["jogadores", "membros", "players", "integrantes"]) ?? [];
+    const jogadores = Array.isArray(jogadoresBrutos)
+      ? jogadoresBrutos.map((j) => normalizarMembro(j as Bruto))
+      : [];
+
+    if (jogadores.length > 0) {
+      const mediaExtraida = numero(
+        pegar(dObj, ["mediaNota", "mediaOvr", "ovrMedio", "avgRating", "media"])
+      );
+      deFora = {
+        nome: texto(pegar(dObj, ["nome", "name", "titulo"])) ?? "De fora",
+        mediaOvr:
+          mediaExtraida !== undefined
+            ? arredondar1Casa(mediaExtraida)
+            : calcularMediaJogadores(jogadores),
+        jogadores,
+      };
+    }
+  }
 
   return { times, deFora };
 }
