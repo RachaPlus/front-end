@@ -20,6 +20,12 @@ import {
   type TipoAvaliacao,
 } from "../../services/rachaService";
 import {
+  listarSolicitacoesPendentes,
+  aprovarSolicitacao,
+  recusarSolicitacao,
+  type SolicitacaoEntrada,
+} from "../../services/conviteService";
+import {
   POSICOES_POR_ESPORTE,
   identificarEsporte,
   ehPosicaoValidaParaEsporte,
@@ -27,6 +33,8 @@ import {
 } from "../../constants/posicoes";
 import PositionBadge from "../../components/PositionBadge/PositionBadge";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
+import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
+import SolicitacoesModal from "../../components/Convite/SolicitacoesModal";
 import TimesPanel, {
   type TimeEquilibrado,
   type GrupoDeFora,
@@ -108,6 +116,15 @@ export default function RachaDetailClient() {
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [avaliandoPlayer, setAvaliandoPlayer] = useState<Player | null>(null);
   const [avaliandoSomenteLeitura, setAvaliandoSomenteLeitura] = useState(false);
+  const [showConviteModal, setShowConviteModal] = useState(false);
+  const [showSolicitacoesModal, setShowSolicitacoesModal] = useState(false);
+  const [solicitacoesPendentes, setSolicitacoesPendentes] = useState<
+    SolicitacaoEntrada[]
+  >([]);
+  const [processandoSolicitacaoId, setProcessandoSolicitacaoId] = useState<
+    string | null
+  >(null);
+  const [erroSolicitacoes, setErroSolicitacoes] = useState("");
 
   // Form state for add/edit/rate player
   const [formName, setFormName] = useState("");
@@ -233,6 +250,30 @@ export default function RachaDetailClient() {
     },
     [usuarioLogadoId, usuarioLogadoUsername]
   );
+
+  const ehAdminDoRacha = useMemo(() => {
+    const meuMembro = players.find((p) => ehProprioUsuario(p));
+    return meuMembro?.papel === "ADMIN";
+  }, [players, ehProprioUsuario]);
+
+  useEffect(() => {
+    if (!ehAdminDoRacha || !rachaId) return;
+    const token = getToken();
+    if (!token) return;
+
+    let cancelado = false;
+    listarSolicitacoesPendentes(token, rachaId)
+      .then((lista) => {
+        if (!cancelado) setSolicitacoesPendentes(lista);
+      })
+      .catch(() => {
+        // Atualização de badge não bloqueia a tela
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [ehAdminDoRacha, rachaId]);
 
   const toggleConfirmed = (id: string) => {
     setPlayers((prev) =>
@@ -598,9 +639,93 @@ export default function RachaDetailClient() {
   };
 
   const handleShareLink = () => {
+    if (ehAdminDoRacha) {
+      setShowConviteModal(true);
+      return;
+    }
     if (typeof window !== "undefined") {
       navigator.clipboard.writeText(window.location.href);
       showToast("Link do racha copiado para a área de transferência!");
+    }
+  };
+
+  const abrirModalSolicitacoes = async () => {
+    setErroSolicitacoes("");
+    setShowSolicitacoesModal(true);
+    const token = getToken();
+    if (!token || !rachaId) return;
+    try {
+      const lista = await listarSolicitacoesPendentes(token, rachaId);
+      setSolicitacoesPendentes(lista);
+    } catch (falha) {
+      if (tratarErroAuth(falha)) return;
+      setErroSolicitacoes(
+        falha instanceof Error
+          ? falha.message
+          : "Não foi possível carregar as solicitações."
+      );
+    }
+  };
+
+  const handleAprovarSolicitacao = async (sol: SolicitacaoEntrada) => {
+    if (processandoSolicitacaoId) return;
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    setProcessandoSolicitacaoId(sol.id);
+    setErroSolicitacoes("");
+    try {
+      await aprovarSolicitacao(token, rachaId, sol.id);
+      const [membrosAtualizados, pendentesRestantes] = await Promise.all([
+        listarMembros(token, rachaId),
+        listarSolicitacoesPendentes(token, rachaId),
+      ]);
+      setPlayers((prev) => {
+        const mapaConfirmados = new Map(prev.map((p) => [p.id, p.confirmed]));
+        return membrosAtualizados.map((m) =>
+          membroParaPlayer(m, mapaConfirmados.get(m.id) ?? true)
+        );
+      });
+      setSolicitacoesPendentes(pendentesRestantes);
+      showToast(`${sol.usernameSolicitante} aprovado no racha!`);
+    } catch (falha) {
+      if (tratarErroAuth(falha)) return;
+      setErroSolicitacoes(
+        falha instanceof Error
+          ? falha.message
+          : "Não foi possível aprovar a solicitação."
+      );
+    } finally {
+      setProcessandoSolicitacaoId(null);
+    }
+  };
+
+  const handleRecusarSolicitacao = async (sol: SolicitacaoEntrada) => {
+    if (processandoSolicitacaoId) return;
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    setProcessandoSolicitacaoId(sol.id);
+    setErroSolicitacoes("");
+    try {
+      await recusarSolicitacao(token, rachaId, sol.id);
+      setSolicitacoesPendentes((prev) => prev.filter((s) => s.id !== sol.id));
+      showToast(`Solicitação de ${sol.usernameSolicitante} recusada.`);
+    } catch (falha) {
+      if (tratarErroAuth(falha)) return;
+      setErroSolicitacoes(
+        falha instanceof Error
+          ? falha.message
+          : "Não foi possível recusar a solicitação."
+      );
+    } finally {
+      setProcessandoSolicitacaoId(null);
     }
   };
 
@@ -693,15 +818,40 @@ export default function RachaDetailClient() {
           </div>
         </div>
 
-        <div className={styles.headerRight}>
-          <div className={styles.toolbarIcons}>
+        <div className={styles.toolbarIcons}>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={handleShareLink}
+            title={ehAdminDoRacha ? "Convidar jogadores" : "Compartilhar Racha"}
+            aria-label={ehAdminDoRacha ? "Convidar jogadores" : "Compartilhar Racha"}
+            id="btn-share-racha"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+          </button>
+          {ehAdminDoRacha && (
             <button
               type="button"
               className={styles.iconBtn}
-              onClick={handleShareLink}
-              title="Compartilhar Racha"
-              aria-label="Compartilhar Racha"
-              id="btn-share-racha"
+              onClick={abrirModalSolicitacoes}
+              title="Solicitações de entrada"
+              aria-label="Solicitações de entrada"
+              id="btn-solicitacoes-racha"
             >
               <svg
                 width="18"
@@ -713,34 +863,40 @@ export default function RachaDetailClient() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <circle cx="18" cy="5" r="3" />
-                <circle cx="6" cy="12" r="3" />
-                <circle cx="18" cy="19" r="3" />
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <polyline points="17 11 19 13 23 9" />
               </svg>
+              {solicitacoesPendentes.length > 0 && (
+                <span
+                  className={styles.toolbarBadge}
+                  id="badge-solicitacoes-pendentes"
+                >
+                  {solicitacoesPendentes.length}
+                </span>
+              )}
             </button>
-          </div>
+          )}
+        </div>
 
-          <div
-            className={styles.formatSelector}
-            role="radiogroup"
-            aria-label="Selecione o formato do racha"
-          >
-            {formatOptions.map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                className={`${styles.formatPill} ${
-                  selectedFormat === fmt ? styles.formatPillActive : ""
-                }`}
-                onClick={() => handleSelectFormat(fmt)}
-                id={`format-pill-${fmt}`}
-              >
-                {fmt}
-              </button>
-            ))}
-          </div>
+        <div
+          className={styles.formatSelector}
+          role="radiogroup"
+          aria-label="Selecione o formato do racha"
+        >
+          {formatOptions.map((fmt) => (
+            <button
+              key={fmt}
+              type="button"
+              className={`${styles.formatPill} ${
+                selectedFormat === fmt ? styles.formatPillActive : ""
+              }`}
+              onClick={() => handleSelectFormat(fmt)}
+              id={`format-pill-${fmt}`}
+            >
+              {fmt}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -1231,6 +1387,26 @@ export default function RachaDetailClient() {
           </div>
         </div>
       )}
+
+      {/* ── Modais de Convite e Solicitações (Admin) ── */}
+      <CompartilharConviteModal
+        aberto={showConviteModal}
+        token={getToken() ?? ""}
+        rachaId={rachaId}
+        rachaNome={rachaNome}
+        onClose={() => setShowConviteModal(false)}
+        onAuthError={tratarErroAuth}
+      />
+
+      <SolicitacoesModal
+        aberto={showSolicitacoesModal}
+        solicitacoes={solicitacoesPendentes}
+        processandoId={processandoSolicitacaoId}
+        erro={erroSolicitacoes}
+        onAprovar={handleAprovarSolicitacao}
+        onRecusar={handleRecusarSolicitacao}
+        onClose={() => setShowSolicitacoesModal(false)}
+      />
     </div>
   );
 }
