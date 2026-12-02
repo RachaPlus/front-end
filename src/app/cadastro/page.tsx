@@ -10,6 +10,7 @@ import { loginUser } from "../../services/authService";
 import {
   setToken,
   setUsername,
+  consumePendingRedirect,
   DEMO_TOKEN,
   DEMO_USERNAME,
 } from "../../services/tokenService";
@@ -148,9 +149,9 @@ export default function CadastroPage() {
       if (userToSave) {
         setUsername(userToSave);
       }
-      router.push("/menu");
+      router.push(consumePendingRedirect() ?? "/menu");
     } catch {
-      // Conta criada, mas o login automático falhou: segue para o login manual
+      // Conta criada, mas o login automático falhou: segue para o login manual mantendo redirect pendente
       router.push("/login");
     }
   }
@@ -158,7 +159,7 @@ export default function CadastroPage() {
   function handleDemoLogin() {
     setToken(DEMO_TOKEN);
     setUsername(DEMO_USERNAME);
-    router.push("/menu");
+    router.push(consumePendingRedirect() ?? "/menu");
   }
 
   return (

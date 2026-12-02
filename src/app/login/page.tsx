@@ -10,6 +10,7 @@ import {
   DEMO_PASSWORD,
   DEMO_TOKEN,
   DEMO_USERNAME,
+  consumePendingRedirect,
   setToken,
   setUsername,
 } from "../../services/tokenService";
@@ -28,7 +29,7 @@ export default function LoginPage() {
     setSenha(DEMO_PASSWORD);
     setToken(DEMO_TOKEN);
     setUsername(DEMO_USERNAME);
-    router.push("/menu");
+    router.push(consumePendingRedirect() ?? "/menu");
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -63,7 +64,7 @@ export default function LoginPage() {
       if (username) {
         setUsername(username);
       }
-      router.push("/menu");
+      router.push(consumePendingRedirect() ?? "/menu");
     } catch (falha) {
       setErro(
         falha instanceof Error
