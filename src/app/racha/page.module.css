@@ -26,6 +26,7 @@
   font-weight: 700;
   box-shadow: 0 10px 25px rgba(52, 211, 90, 0.3);
   z-index: 1000;
+  pointer-events: none;
   animation: slideUp 0.3s ease-out;
 }
 
@@ -760,7 +761,8 @@
   gap: 0.4rem;
 }
 
-.inputGroup label {
+.inputGroup label,
+.inputGroupLabel {
   font-size: 0.85rem;
   font-weight: 600;
   color: #9ca3af;
@@ -780,11 +782,6 @@
 .inputGroup input[type="text"]:focus,
 .inputGroup select:focus {
   border-color: #34d35a;
-}
-
-.inputGroup input[type="range"] {
-  accent-color: #34d35a;
-  cursor: pointer;
 }
 
 .checkboxGroup {

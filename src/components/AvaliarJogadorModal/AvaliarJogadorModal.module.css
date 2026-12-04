@@ -273,24 +273,10 @@
   line-height: 1;
 }
 
-.starsPreview {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.rangeInput {
-  width: 100%;
-  accent-color: #facc15;
-  cursor: pointer;
-}
-
-.scaleHints {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
+.ratingHint {
   font-size: 0.75rem;
   color: #6b7280;
+  text-align: center;
 }
 
 /* ── Avaliação Avançada ── */
