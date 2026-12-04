@@ -1,0 +1,86 @@
+/*
+ * Cada estrela ocupa exatamente 1/5 da largura do container (o espaçamento
+ * vem do padding interno), então o cálculo pelo getBoundingClientRect bate
+ * com o desenho: metade esquerda da estrela = nota quebrada.
+ */
+.container {
+  --star-size: 28px;
+  --star-gap: 6px;
+
+  display: inline-grid;
+  grid-template-columns: repeat(5, calc(var(--star-size) + var(--star-gap)));
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  border-radius: 8px;
+  outline: none;
+}
+
+.sizeSm {
+  --star-size: 20px;
+  --star-gap: 4px;
+}
+
+.sizeMd {
+  --star-size: 28px;
+  --star-gap: 6px;
+}
+
+.sizeLg {
+  --star-size: 40px;
+  --star-gap: 8px;
+}
+
+.container:focus-visible {
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55);
+}
+
+.star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--star-gap) / 2);
+  pointer-events: none;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.star svg {
+  display: block;
+  width: var(--star-size);
+  height: var(--star-size);
+}
+
+/* Feedback visual ao passar o mouse / arrastar */
+.hover .star svg,
+.arrastando .star svg {
+  filter: brightness(1.12);
+}
+
+.starAtiva {
+  transform: scale(1.14);
+}
+
+.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.disabled .star {
+  transition: none;
+}
+
+@media (max-width: 380px) {
+  .sizeLg {
+    --star-size: 36px;
+    --star-gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star {
+    transition: none;
+  }
+}

@@ -48,6 +48,7 @@ import {
 import PlacarAoVivoModal from "../../components/Sessao/PlacarAoVivoModal";
 import HistoricoSessoesModal from "../../components/Sessao/HistoricoSessoesModal";
 import PositionBadge from "../../components/PositionBadge/PositionBadge";
+import StarRatingInput from "../../components/StarRatingInput/StarRatingInput";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
 import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
 import SolicitacoesModal from "../../components/Convite/SolicitacoesModal";
@@ -1957,18 +1958,16 @@ export default function RachaDetailClient() {
               </div>
 
               <div className={styles.inputGroup}>
-                <label htmlFor="add-rating">
-                  Nível Inicial (0.5 a 5.0 estrelas): {formRating.toFixed(1)}★
-                </label>
-                <input
+                <span className={styles.inputGroupLabel} id="add-rating-label">
+                  Nível Inicial: {formRating.toFixed(1)}★
+                </span>
+                <StarRatingInput
                   id="add-rating"
-                  type="range"
-                  min="0.5"
-                  max="5"
-                  step="0.5"
+                  size="md"
                   value={formRating}
                   disabled={salvandoJogador}
-                  onChange={(e) => setFormRating(parseFloat(e.target.value))}
+                  onChange={setFormRating}
+                  ariaLabel="Nível inicial de 0.5 a 5.0 estrelas"
                 />
               </div>
 

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, FormEvent } from "react";
 import PositionBadge from "../PositionBadge/PositionBadge";
+import StarRatingInput from "../StarRatingInput/StarRatingInput";
 import {
   ehPosicaoValidaParaEsporte,
   type EsporteChave,
@@ -140,56 +141,6 @@ function AvaliarJogadorModalConteudo({
       tipo: "AVANCADA",
       atributos: atributosNumericos,
     });
-  };
-
-  const renderPreviewStars = (valor: number) => {
-    const items = [];
-    for (let i = 1; i <= 5; i++) {
-      if (valor >= i) {
-        items.push(
-          <svg
-            key={i}
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="#facc15"
-            stroke="none"
-          >
-            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-          </svg>
-        );
-      } else if (valor >= i - 0.5) {
-        const gradId = `modal-half-star-${jogador.id}-${i}`;
-        items.push(
-          <svg key={i} width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <defs>
-              <linearGradient id={gradId}>
-                <stop offset="50%" stopColor="#facc15" />
-                <stop offset="50%" stopColor="#374151" />
-              </linearGradient>
-            </defs>
-            <path
-              fill={`url(#${gradId})`}
-              d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
-            />
-          </svg>
-        );
-      } else {
-        items.push(
-          <svg
-            key={i}
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="#374151"
-            stroke="none"
-          >
-            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-          </svg>
-        );
-      }
-    }
-    return <div className={styles.starsPreview}>{items}</div>;
   };
 
   return (
@@ -334,24 +285,17 @@ function AvaliarJogadorModalConteudo({
                   <span className={styles.ratingValueDisplay}>
                     {notaGeral.toFixed(1)} ★
                   </span>
-                  {renderPreviewStars(notaGeral)}
-                  <input
-                    id="avaliar-nota-range"
-                    type="range"
-                    min="0.5"
-                    max="5"
-                    step="0.5"
+                  <StarRatingInput
+                    id="avaliar-nota-estrelas"
+                    size="lg"
                     value={notaGeral}
                     disabled={salvando}
-                    onChange={(e) => setNotaGeral(parseFloat(e.target.value))}
-                    className={styles.rangeInput}
-                    aria-label="Nota geral de 0.5 a 5.0 estrelas"
+                    onChange={setNotaGeral}
+                    ariaLabel="Nota geral de 0.5 a 5.0 estrelas"
                   />
-                  <div className={styles.scaleHints}>
-                    <span>0.5★</span>
-                    <span>2.5★</span>
-                    <span>5.0★</span>
-                  </div>
+                  <span className={styles.ratingHint}>
+                    Toque ou arraste sobre as estrelas · meia estrela = 0.5
+                  </span>
                 </div>
               ) : !temPosicaoValida ? (
                 <div className={styles.warningBanner} role="alert">
@@ -374,12 +318,12 @@ function AvaliarJogadorModalConteudo({
                         <div key={attr.codigo} className={styles.attrRow}>
                           <div className={styles.attrTopRow}>
                             <div className={styles.attrLabelGroup}>
-                              <label
-                                htmlFor={`attr-range-${attr.codigo}`}
+                              <span
+                                id={`attr-label-${attr.codigo}`}
                                 className={styles.attrLabel}
                               >
                                 {attr.label}
-                              </label>
+                              </span>
                               <button
                                 type="button"
                                 className={`${styles.infoBtn} ${
@@ -446,23 +390,18 @@ function AvaliarJogadorModalConteudo({
                           )}
 
                           {valorAtual !== null && (
-                            <input
-                              id={`attr-range-${attr.codigo}`}
-                              type="range"
-                              min="0.5"
-                              max="5"
-                              step="0.5"
+                            <StarRatingInput
+                              id={`attr-estrelas-${attr.codigo}`}
+                              size="md"
                               value={valorAtual}
                               disabled={salvando}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value);
+                              onChange={(nota) =>
                                 setAtributos((prev) => ({
                                   ...prev,
-                                  [attr.codigo]: val,
-                                }));
-                              }}
-                              className={styles.rangeInput}
-                              aria-label={`${attr.label} de 0.5 a 5.0 estrelas`}
+                                  [attr.codigo]: nota,
+                                }))
+                              }
+                              ariaLabel={`${attr.label} de 0.5 a 5.0 estrelas`}
                             />
                           )}
                         </div>
