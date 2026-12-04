@@ -148,6 +148,92 @@
   line-height: 1;
 }
 
+.iconBtnMvpAtivo {
+  color: #facc15;
+}
+
+.iconBtnMvpAtivo:hover {
+  color: #fde047;
+}
+
+/* Ponto indicador: votação de MVP aberta e usuário ainda não votou */
+.toolbarDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #facc15;
+  box-shadow: 0 0 0 2px #141714;
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mvpPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+
+/* Aviso compacto clicável de votação de MVP */
+.mvpBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  margin: -1rem 0 1.5rem 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14) 0%, #141714 70%);
+  color: #fde68a;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.mvpBanner:hover {
+  border-color: rgba(250, 204, 21, 0.75);
+}
+
+.mvpBannerDot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #facc15;
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+.mvpBannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mvpBannerText strong {
+  color: #facc15;
+}
+
+.mvpBannerCta {
+  color: #d1d5db;
+}
+
+.mvpBannerArrow {
+  flex-shrink: 0;
+  color: #facc15;
+  font-weight: 800;
+}
+
 .textActionBtn {
   background-color: transparent;
   border: none;
@@ -895,6 +981,10 @@
     flex-shrink: 0;
   }
 
+  .mvpBanner {
+    margin: -0.5rem 0 1rem 0;
+  }
+
   .formatSelector {
     grid-column: 1 / -1;
     width: 100%;
@@ -914,6 +1004,22 @@
 }
 
 @media (max-width: 480px) {
+  /* Até 4 ícones (admin) cabem ao lado do título em 360px */
+  .toolbarIcons {
+    gap: 0.2rem;
+    padding: 3px;
+  }
+
+  .iconBtn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mvpBanner {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.82rem;
+  }
+
   .playerCard {
     padding: 0.75rem;
     gap: 0.65rem;

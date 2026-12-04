@@ -35,6 +35,14 @@ import PositionBadge from "../../components/PositionBadge/PositionBadge";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
 import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
 import SolicitacoesModal from "../../components/Convite/SolicitacoesModal";
+import VotacaoMvpModal, {
+  type CandidatoMvp,
+} from "../../components/Mvp/VotacaoMvpModal";
+import RankingMvpModal from "../../components/Mvp/RankingMvpModal";
+import {
+  obterEstadoVotacaoMvp,
+  type EstadoVotacaoMvp,
+} from "../../services/mvpService";
 import TimesPanel, {
   type TimeEquilibrado,
   type GrupoDeFora,
@@ -125,6 +133,11 @@ export default function RachaDetailClient() {
     string | null
   >(null);
   const [erroSolicitacoes, setErroSolicitacoes] = useState("");
+
+  // MVP state
+  const [estadoMvp, setEstadoMvp] = useState<EstadoVotacaoMvp | null>(null);
+  const [showVotacaoMvpModal, setShowVotacaoMvpModal] = useState(false);
+  const [showRankingMvpModal, setShowRankingMvpModal] = useState(false);
 
   // Form state for add/edit/rate player
   const [formName, setFormName] = useState("");
@@ -274,6 +287,44 @@ export default function RachaDetailClient() {
       cancelado = true;
     };
   }, [ehAdminDoRacha, rachaId]);
+
+  useEffect(() => {
+    if (!rachaId) return;
+    const token = getToken();
+    if (!token) return;
+
+    let cancelado = false;
+    obterEstadoVotacaoMvp(token, rachaId)
+      .then((estado) => {
+        if (!cancelado) setEstadoMvp(estado);
+      })
+      .catch(() => {
+        // Indicador de MVP é secundário: falha não bloqueia a tela
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [rachaId]);
+
+  const meuMemberId = useMemo(
+    () => players.find((p) => ehProprioUsuario(p))?.id ?? null,
+    [players, ehProprioUsuario]
+  );
+
+  const candidatosMvp = useMemo<CandidatoMvp[]>(
+    () =>
+      players.map((p) => ({
+        id: p.id,
+        nome: p.name,
+        posicao: p.position,
+        nota: p.rating,
+      })),
+    [players]
+  );
+
+  const votacaoMvpAberta = estadoMvp?.votacaoAberta ?? null;
+  const votoMvpPendente = Boolean(votacaoMvpAberta && !votacaoMvpAberta.jaVotei);
 
   const toggleConfirmed = (id: string) => {
     setPlayers((prev) =>
@@ -877,6 +928,71 @@ export default function RachaDetailClient() {
               )}
             </button>
           )}
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${
+              votacaoMvpAberta ? styles.iconBtnMvpAtivo : ""
+            }`}
+            onClick={() => setShowVotacaoMvpModal(true)}
+            title={
+              votoMvpPendente
+                ? "Votação de MVP aberta — vote agora!"
+                : "Votação de MVP"
+            }
+            aria-label={
+              votoMvpPendente
+                ? "Votação de MVP aberta, você ainda não votou"
+                : "Votação de MVP"
+            }
+            id="btn-votacao-mvp"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="8" r="6" />
+              <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+            </svg>
+            {votoMvpPendente && (
+              <span
+                className={styles.toolbarDot}
+                id="badge-votacao-mvp-pendente"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={() => setShowRankingMvpModal(true)}
+            title="Ranking de MVPs"
+            aria-label="Ranking de MVPs"
+            id="btn-ranking-mvp"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+              <path d="M4 22h16" />
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+            </svg>
+          </button>
         </div>
 
         <div
@@ -899,6 +1015,26 @@ export default function RachaDetailClient() {
           ))}
         </div>
       </header>
+
+      {/* ── Aviso de votação de MVP pendente ── */}
+      {votoMvpPendente && votacaoMvpAberta && (
+        <button
+          type="button"
+          className={styles.mvpBanner}
+          onClick={() => setShowVotacaoMvpModal(true)}
+          id="banner-votacao-mvp"
+        >
+          <span className={styles.mvpBannerDot} aria-hidden="true" />
+          <span className={styles.mvpBannerText}>
+            <strong>Votação de MVP aberta</strong>
+            {votacaoMvpAberta.titulo ? ` · ${votacaoMvpAberta.titulo}` : ""}
+            <span className={styles.mvpBannerCta}> — toque para votar</span>
+          </span>
+          <span className={styles.mvpBannerArrow} aria-hidden="true">
+            →
+          </span>
+        </button>
+      )}
 
       {/* ── Mobile Tabs (Jogadores | Times) ── */}
       <div
@@ -1406,6 +1542,30 @@ export default function RachaDetailClient() {
         onAprovar={handleAprovarSolicitacao}
         onRecusar={handleRecusarSolicitacao}
         onClose={() => setShowSolicitacoesModal(false)}
+      />
+
+      {/* ── Modais de MVP ── */}
+      <VotacaoMvpModal
+        aberto={showVotacaoMvpModal}
+        token={getToken() ?? ""}
+        rachaId={rachaId}
+        ehAdmin={ehAdminDoRacha}
+        candidatos={candidatosMvp}
+        meuMemberId={meuMemberId}
+        estadoInicial={estadoMvp}
+        onEstadoAtualizado={setEstadoMvp}
+        onClose={() => setShowVotacaoMvpModal(false)}
+        onAuthError={tratarErroAuth}
+      />
+
+      <RankingMvpModal
+        aberto={showRankingMvpModal}
+        token={getToken() ?? ""}
+        rachaId={rachaId}
+        rachaNome={rachaNome}
+        meuMemberId={meuMemberId}
+        onClose={() => setShowRankingMvpModal(false)}
+        onAuthError={tratarErroAuth}
       />
     </div>
   );
