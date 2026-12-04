@@ -4,6 +4,9 @@
 
 .container {
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: #0b0d0b;
   color: #f0f4f0;
   display: flex;
@@ -23,6 +26,7 @@
   font-weight: 700;
   box-shadow: 0 10px 25px rgba(52, 211, 90, 0.3);
   z-index: 1000;
+  pointer-events: none;
   animation: slideUp 0.3s ease-out;
 }
 
@@ -46,13 +50,15 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   margin-bottom: 2rem;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 1rem 1.25rem;
 }
 
 .headerLeft {
   display: flex;
   align-items: center;
   gap: 1rem;
+  margin-right: auto;
+  min-width: 0;
 }
 
 .backBtn {
@@ -64,6 +70,7 @@
   border-radius: 8px;
   background-color: transparent;
   color: #8a9a8a;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
@@ -75,6 +82,7 @@
 .headerTitleGroup {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .rachaTitle {
@@ -91,11 +99,15 @@
   font-weight: 500;
 }
 
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  flex-wrap: wrap;
+.rachaDescricao {
+  font-size: 0.85rem;
+  color: #c4ccc4;
+  margin: 0.1rem 0 0.15rem 0;
+  max-width: 520px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Toolbar Icons */
@@ -107,9 +119,11 @@
   padding: 4px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
 }
 
 .iconBtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -119,12 +133,117 @@
   background-color: transparent;
   border: none;
   color: #9ca3af;
+  cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .iconBtn:hover {
   color: #ffffff;
   background-color: rgba(255, 255, 255, 0.1);
+}
+
+.toolbarBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: #facc15;
+  color: #0a0c0a;
+  font-size: 0.65rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.iconBtnMvpAtivo {
+  color: #facc15;
+}
+
+.iconBtnMvpAtivo:hover {
+  color: #fde047;
+}
+
+/* Ponto indicador: votação de MVP aberta e usuário ainda não votou */
+.toolbarDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #facc15;
+  box-shadow: 0 0 0 2px #141714;
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mvpPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+
+/* Aviso compacto clicável de votação de MVP */
+.mvpBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  margin: -1rem 0 1.5rem 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14) 0%, #141714 70%);
+  color: #fde68a;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.mvpBanner:hover {
+  border-color: rgba(250, 204, 21, 0.75);
+}
+
+.mvpBannerDot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #facc15;
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+.mvpBannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mvpBannerText strong {
+  color: #facc15;
+}
+
+.mvpBannerCta {
+  color: #d1d5db;
+}
+
+.mvpBannerArrow {
+  flex-shrink: 0;
+  color: #facc15;
+  font-weight: 800;
 }
 
 .textActionBtn {
@@ -181,30 +300,73 @@
   color: #0a0c0a;
 }
 
+/* ── Mobile Tabs (hidden on desktop) ── */
+.mobileTabsBar {
+  display: none;
+}
+
+.mobileTabBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.6rem 0.75rem;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mobileTabBtnActive {
+  background-color: #34d35a;
+  color: #0a0c0a;
+}
+
 /* ── Main Layout Grid ── */
 .mainGrid {
   display: grid;
-  grid-template-columns: 380px 1fr;
+  grid-template-columns: minmax(400px, 440px) 1fr;
   gap: 2rem;
   flex: 1;
-}
-
-@media (max-width: 960px) {
-  .mainGrid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .columnSection {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .mobileTabsBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+    background-color: #141714;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 1.25rem;
+    position: sticky;
+    top: 0.75rem;
+    z-index: 20;
+  }
+
+  .mainGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .columnSection.mobileHidden {
+    display: none;
+  }
 }
 
 .sectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   min-height: 40px;
 }
 
@@ -217,7 +379,42 @@
 .timesHeaderActions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.prioritySelector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background-color: #141714;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.priorityPill {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #9ca3af;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.36rem 0.68rem;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.priorityPill:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+.priorityPillActive {
+  background-color: rgba(52, 211, 90, 0.16);
+  border-color: rgba(52, 211, 90, 0.35);
+  color: #34d35a;
+  font-weight: 700;
 }
 
 /* Buttons */
@@ -310,13 +507,13 @@
 
 /* Avatar circle */
 .playerAvatar {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background-color: #252a25;
   color: #ffffff;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 0.95rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -327,24 +524,70 @@
 .playerInfo {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.4rem;
   flex: 1;
+  min-width: 0;
 }
 
-.playerNameRow {
+.playerTopRow {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .playerName {
   font-size: 0.95rem;
   font-weight: 700;
   color: #ffffff;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.playerBottomRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .adminCrown {
   font-size: 0.85rem;
+}
+
+.playerBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.adminBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.3;
+  padding: 0.15rem 0.5rem;
+  border-radius: 20px;
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  white-space: nowrap;
 }
 
 .editBtn {
@@ -393,6 +636,7 @@
   padding: 0.2rem 0.55rem;
   border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -404,6 +648,34 @@
 .rateBtn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.attrViewBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background-color: rgba(52, 211, 90, 0.12);
+  border: 1px solid rgba(52, 211, 90, 0.3);
+  color: #34d35a;
+  font-size: 0.725rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.attrViewBtn:hover {
+  background-color: rgba(52, 211, 90, 0.22);
+  color: #86efac;
+}
+
+.editHintText {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .ovrLabel {
@@ -455,184 +727,21 @@
   border-radius: 12px;
 }
 
-/* Position Badges */
-.posBadge {
-  display: inline-block;
-  font-size: 0.725rem;
-  font-weight: 700;
-  padding: 0.15rem 0.6rem;
-  border-radius: 20px;
-  width: fit-content;
-}
-
-.posGreen {
-  background-color: rgba(52, 211, 90, 0.14);
-  color: #34d35a;
-  border: 1px solid rgba(52, 211, 90, 0.25);
-}
-
-.posPink {
-  background-color: rgba(244, 63, 94, 0.14);
-  color: #f43f5e;
-  border: 1px solid rgba(244, 63, 94, 0.25);
-}
-
-.posBlue {
-  background-color: rgba(59, 130, 246, 0.14);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.25);
-}
-
-.posAmber {
-  background-color: rgba(234, 179, 8, 0.14);
-  color: #eab308;
-  border: 1px solid rgba(234, 179, 8, 0.25);
-}
-
-.playerRatingRight {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
 .starRating {
   display: flex;
   align-items: center;
   gap: 2px;
-}
-
-/* ── Empty State Box for Teams (Matches Screenshot) ── */
-.emptyStateBox {
-  background-color: #121512;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
-  height: 480px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  text-align: center;
-}
-
-.emptyStateIconCircle {
-  width: 70px;
-  height: 70px;
-  border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.03);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1.5rem;
-}
-
-.emptyStateText {
-  color: #9ca3af;
-  font-size: 1.05rem;
-  max-width: 420px;
-  line-height: 1.6;
-}
-
-.emptyHighlight {
-  color: #f97316;
-  font-weight: 800;
-}
-
-/* ── Formed Teams View ── */
-.teamsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.25rem;
-}
-
-.teamCard {
-  background-color: #141714;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  overflow: hidden;
-}
-
-.teamCardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.25rem;
-  background-color: #191d19;
-  border-left: 4px solid #34d35a;
-}
-
-.teamTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.teamBadgeDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.teamName {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #ffffff;
-  margin: 0;
-}
-
-.teamAvgRating {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #facc15;
-}
-
-.teamPlayersList {
-  display: flex;
-  flex-direction: column;
-  padding: 0.75rem;
-  gap: 0.5rem;
-}
-
-.teamPlayerItem {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.65rem;
-  background-color: #181c18;
-  border-radius: 8px;
-}
-
-.teamPlayerAvatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background-color: #272d27;
-  color: #ffffff;
-  font-size: 0.85rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-}
-
-.teamPlayerName {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #f3f4f6;
-  flex: 1;
-}
-
-.teamPlayerStars {
-  font-size: 0.8rem;
-  color: #facc15;
-  font-weight: 700;
 }
 
 /* ── Modals ── */
 .modalOverlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  overflow-y: auto;
   background-color: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(4px);
   display: flex;
@@ -648,7 +757,10 @@
   border-radius: 16px;
   padding: 1.75rem;
   width: 100%;
-  max-width: 440px;
+  max-width: min(440px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  min-width: 0;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
   animation: modalIn 0.25s ease-out;
 }
@@ -860,4 +972,443 @@
 .timerControls {
   display: flex;
   gap: 1rem;
+}
+
+/* ── Mobile Responsive Overrides ── */
+@media (max-width: 768px) {
+  .container {
+    padding: 0 1rem 3rem 1rem;
+  }
+
+  .topHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.85rem 0.75rem;
+    padding: 1rem 0;
+    margin-bottom: 1.25rem;
+  }
+
+  .headerLeft {
+    margin-right: 0;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .backBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .rachaTitle {
+    font-size: 1.25rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rachaSubtitle {
+    font-size: 0.8rem;
+  }
+
+  .toolbarIcons {
+    justify-self: end;
+    flex-shrink: 0;
+  }
+
+  .mvpBanner {
+    margin: -0.5rem 0 1rem 0;
+  }
+
+  .formatSelector {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 100%;
+    justify-content: space-between;
+    gap: 0.25rem;
+    overflow-x: auto;
+  }
+
+  .formatPill {
+    flex: 1 1 0;
+    padding: 0.4rem 0.45rem;
+    font-size: 0.8rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Até 4 ícones (admin) cabem ao lado do título em 360px */
+  .toolbarIcons {
+    gap: 0.2rem;
+    padding: 3px;
+  }
+
+  .iconBtn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mvpBanner {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .playerCard {
+    padding: 0.75rem;
+    gap: 0.65rem;
+  }
+
+  .modalOverlay {
+    padding: 0.75rem;
+  }
+
+  .modalContent {
+    padding: 1.25rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+
+/* ── Sessão de Racha ── */
+.sessaoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  margin: -1rem 0 1.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #141714;
+}
+
+.mvpBanner + .sessaoBar {
+  margin-top: -0.75rem;
+}
+
+.sessaoBarAtiva {
+  border-color: rgba(52, 211, 90, 0.45);
+  background: linear-gradient(90deg, rgba(52, 211, 90, 0.12) 0%, #141714 75%);
+}
+
+.sessaoBarInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.sessaoLiveDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #34d35a;
+  box-shadow: 0 0 0 4px rgba(52, 211, 90, 0.18);
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+.sessaoBarTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.sessaoBarTexto strong {
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+
+.sessaoBarAtiva .sessaoBarTexto strong {
+  color: #34d35a;
+}
+
+.sessaoBarMeta {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  overflow-wrap: anywhere;
+}
+
+.sessaoBarActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.sessaoBtnPlacar,
+.sessaoBtnFinalizar,
+.sessaoBtnDescartar {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.sessaoBtnPlacar {
+  background-color: #34d35a;
+  color: #0a0c0a;
+  border: none;
+}
+
+.sessaoBtnPlacar:hover {
+  background-color: #22c55e;
+}
+
+.sessaoBtnFinalizar {
+  background-color: transparent;
+  color: #34d35a;
+  border: 1px solid rgba(52, 211, 90, 0.5);
+}
+
+.sessaoBtnFinalizar:hover {
+  background-color: rgba(52, 211, 90, 0.1);
+}
+
+.sessaoBtnDescartar {
+  background-color: transparent;
+  color: #9ca3af;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sessaoBtnDescartar:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Badge de posição temporária na sessão */
+.tempBadge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fb923c;
+  background-color: rgba(251, 146, 60, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.35);
+  border-radius: 6px;
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* Linha de controles da sessão no card do jogador */
+.sessaoPlayerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding-top: 0.45rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.tempPosBtn,
+.counterBtn {
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.tempPosBtn {
+  background-color: transparent;
+  color: #fb923c;
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  padding: 0.25rem 0.55rem;
+}
+
+.tempPosBtn:hover {
+  background-color: rgba(251, 146, 60, 0.1);
+}
+
+.partidasCounter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.partidasLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #d1d5db;
+  white-space: nowrap;
+  margin-right: 0.1rem;
+}
+
+.counterBtn {
+  min-width: 30px;
+  background-color: #1e231e;
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.25rem 0.4rem;
+}
+
+.counterBtn:hover:not(:disabled) {
+  background-color: #283028;
+}
+
+.counterBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Modal de posição temporária */
+.posTempGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 1rem 0 0.25rem 0;
+}
+
+.posTempOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  background-color: #1e231e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 0.6rem 0.4rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.posTempOption:hover {
+  border-color: rgba(52, 211, 90, 0.4);
+}
+
+.posTempOptionActive {
+  color: #0a0c0a;
+  background-color: #34d35a;
+  border-color: #34d35a;
+}
+
+.posTempOficial {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+/* Edição / confirmações */
+.fieldHint {
+  font-size: 0.75rem;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+.confirmText {
+  font-size: 0.9rem;
+  color: #d1d5db;
+  line-height: 1.5;
+  margin: 0 0 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.confirmWarn {
+  font-size: 0.82rem;
+  color: #fde68a;
+  line-height: 1.45;
+  background-color: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  margin: 0 0 1rem 0;
+}
+
+.btnDangerSolid {
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btnDangerSolid:hover {
+  background-color: #b91c1c;
+}
+
+.btnPrimaryGreen:disabled,
+.btnDangerSolid:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .sessaoBar {
+    margin: -0.5rem 0 1rem 0;
+  }
+
+  .mvpBanner + .sessaoBar {
+    margin-top: -0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Muitos ícones: a barra vai para uma linha própria e o título ganha espaço */
+  .topHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbarIcons {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: space-around;
+  }
+
+  .sessaoBar {
+    padding: 0.7rem;
+  }
+
+  .sessaoBar > .btnPrimaryGreen {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .sessaoBarActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .sessaoBtnPlacar {
+    grid-column: 1 / -1;
+  }
+
+  .sessaoBtnPlacar,
+  .sessaoBtnFinalizar,
+  .sessaoBtnDescartar {
+    white-space: normal;
+  }
+
+  .modalActionsStack {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .modalActionsStack > button {
+    width: 100%;
+    justify-content: center;
+  }
 }

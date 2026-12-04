@@ -1,30 +1,33 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 999;
   padding: 1rem;
+  overflow-y: auto;
 }
 
 .modalContent {
   background-color: #141714;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
-  padding: 1.75rem;
+  padding: 1.5rem;
   width: 100%;
-  max-width: 420px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-  animation: modalIn 0.22s ease-out;
+  max-width: 500px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+  animation: modalIn 0.2s ease-out;
 }
 
 @keyframes modalIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
@@ -36,11 +39,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .title {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 800;
   color: #ffffff;
   margin: 0;
@@ -52,10 +55,13 @@
   color: #9ca3af;
   font-size: 1.15rem;
   cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
 }
 
-.closeBtn:hover {
+.closeBtn:hover:not(:disabled) {
   color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 .playerCard {
@@ -66,7 +72,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   padding: 0.85rem 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .avatar {
@@ -87,31 +93,166 @@
 .playerMeta {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  align-items: flex-start;
+  gap: 0.25rem;
   flex: 1;
+  min-width: 0;
 }
 
 .playerName {
   font-size: 1rem;
   font-weight: 700;
   color: #ffffff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.playerPos {
-  font-size: 0.8rem;
-  color: #9ca3af;
+.ovrBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  flex-shrink: 0;
 }
 
 .currentOvr {
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 800;
   color: #facc15;
+}
+
+.totalAvaliacoes {
+  font-size: 0.72rem;
+  color: #9ca3af;
+}
+
+/* ── Resumo de médias dos atributos recebidos ── */
+.mediaAtributosBox {
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.mediaToggleBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.95rem;
+  background: transparent;
+  border: none;
+  color: #e5e7eb;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mediaToggleBtn:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.mediaToggleChevron {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+.mediaAtributosGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.85rem;
+  padding: 0.25rem 0.95rem 0.85rem 0.95rem;
+}
+
+@media (max-width: 460px) {
+  .mediaAtributosGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mediaAttrItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mediaAttrTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.mediaAttrLabel {
+  color: #d1d5db;
+  font-weight: 600;
+}
+
+.mediaAttrValue {
+  color: #facc15;
+  font-weight: 700;
+}
+
+.mediaBarTrack {
+  width: 100%;
+  height: 6px;
+  background-color: #1f241f;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.mediaBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, #34d35a, #facc15);
+  border-radius: 999px;
+}
+
+/* ── Abas Geral x Avançada ── */
+.tabsBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  background-color: #0e110e;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 0.3rem;
+  margin-bottom: 1rem;
+}
+
+.tabBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0.55rem 0.75rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tabBtn:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+.tabBtnActive {
+  background-color: #34d35a;
+  color: #0a0c0a;
+}
+
+.tabBtnActive:hover:not(:disabled) {
+  color: #0a0c0a;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .ratingBox {
@@ -150,6 +291,155 @@
   width: 100%;
   font-size: 0.75rem;
   color: #6b7280;
+}
+
+/* ── Avaliação Avançada ── */
+.warningBanner {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background-color: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.advancedList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.attrRow {
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.attrTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.attrLabelGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.attrLabel {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f3f4f6;
+}
+
+.infoBtn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #9ca3af;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  transition: all 0.15s ease;
+}
+
+.infoBtn:hover,
+.infoBtnActive {
+  color: #0a0c0a;
+  background-color: #facc15;
+  border-color: #facc15;
+}
+
+.optionalBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #93c5fd;
+  background-color: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+}
+
+.attrRightGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.attrValue {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #facc15;
+  min-width: 44px;
+  text-align: right;
+}
+
+.attrValueMuted {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.optionalToggleBtn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #d1d5db;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.optionalToggleBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.attrTooltipBox {
+  background-color: #182018;
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  color: #e5e7eb;
+  font-size: 0.77rem;
+  line-height: 1.4;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+}
+
+.previewWeightedBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  background-color: rgba(52, 211, 90, 0.08);
+  border: 1px solid rgba(52, 211, 90, 0.22);
+  font-size: 0.82rem;
+  color: #d1d5db;
+}
+
+.previewWeightedValue {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #facc15;
 }
 
 .errorBox {
@@ -205,7 +495,6 @@
 
 .btnPrimary:disabled,
 .btnSecondary:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
-

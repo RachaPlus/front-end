@@ -5,7 +5,15 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { loginUser } from "../../services/authService";
-import { setToken, setUsername } from "../../services/tokenService";
+import {
+  DEMO_EMAIL,
+  DEMO_PASSWORD,
+  DEMO_TOKEN,
+  DEMO_USERNAME,
+  consumePendingRedirect,
+  setToken,
+  setUsername,
+} from "../../services/tokenService";
 import styles from "./page.module.css";
 
 export default function LoginPage() {
@@ -16,25 +24,47 @@ export default function LoginPage() {
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
+  function handleDemoLogin() {
+    setEmail(DEMO_EMAIL);
+    setSenha(DEMO_PASSWORD);
+    setToken(DEMO_TOKEN);
+    setUsername(DEMO_USERNAME);
+    router.push(consumePendingRedirect() ?? "/menu");
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErro("");
 
-    if (!email.trim() || !senha) {
+    const emailLimpo = email.trim();
+    if (!emailLimpo || !senha) {
       setErro("Informe seu email e sua senha");
+      return;
+    }
+
+    if (
+      emailLimpo.toLowerCase() !== "demo" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)
+    ) {
+      setErro("Digite um email válido");
+      return;
+    }
+
+    if (senha.length > 72 || new TextEncoder().encode(senha).length > 72) {
+      setErro("A senha deve ter no máximo 72 caracteres");
       return;
     }
 
     setCarregando(true);
 
     try {
-      const resp = await loginUser({ email: email.trim(), senha });
+      const resp = await loginUser({ email: emailLimpo, senha });
       setToken(resp.token);
       const username = resp.usuario?.username ?? resp.user?.username;
       if (username) {
         setUsername(username);
       }
-      router.push("/menu");
+      router.push(consumePendingRedirect() ?? "/menu");
     } catch (falha) {
       setErro(
         falha instanceof Error
@@ -93,7 +123,7 @@ export default function LoginPage() {
 
           <div className={styles.header}>
             <h1 className={styles.title}>Entrar</h1>
-            <p className={styles.subtitle}>Entre para gerenciar suas rachas</p>
+            <p className={styles.subtitle}>Entre para gerenciar seus rachas</p>
           </div>
 
           <form className={styles.form} noValidate onSubmit={handleSubmit}>
@@ -169,6 +199,21 @@ export default function LoginPage() {
             >
               {carregando ? "Entrando..." : "Entrar"}
             </button>
+
+            <div className={styles.demoBox}>
+              <button
+                type="button"
+                id="login-demo-btn"
+                className={styles.demoBtn}
+                onClick={handleDemoLogin}
+              >
+                ⚡ Entrar no Modo Demo
+              </button>
+              <span className={styles.demoHint}>
+                Credenciais demo: <code>{DEMO_EMAIL}</code> /{" "}
+                <code>{DEMO_PASSWORD}</code>
+              </span>
+            </div>
           </form>
 
           <p className={styles.registerText}>

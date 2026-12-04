@@ -37,12 +37,12 @@
 .panelWrapper {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .teamsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -51,27 +51,29 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.teamCardLocked {
+  border-color: rgba(250, 204, 21, 0.4);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.12);
 }
 
 .teamCardHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.25rem;
+  gap: 0.75rem;
+  padding: 0.95rem 1.15rem;
   background-color: #191d19;
-  border-left: 4px solid #34d35a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .teamTitleRow {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.teamBadgeDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  min-width: 0;
 }
 
 .teamName {
@@ -81,10 +83,63 @@
   margin: 0;
 }
 
-.teamAvgRating {
-  font-size: 0.85rem;
+.lockedBadge {
+  font-size: 0.68rem;
   font-weight: 700;
   color: #facc15;
+  background-color: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+  white-space: nowrap;
+}
+
+.teamHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.lockBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #9ca3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.lockBtn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.lockBtnActive {
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.35);
+}
+
+.lockBtnActive:hover {
+  color: #fde047;
+  background-color: rgba(250, 204, 21, 0.22);
+}
+
+.teamAvgPill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .teamPlayersList {
@@ -98,14 +153,15 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.5rem 0.65rem;
+  padding: 0.55rem 0.7rem;
   background-color: #181c18;
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
 }
 
 .teamPlayerAvatar {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background-color: #272d27;
   color: #ffffff;
@@ -117,23 +173,36 @@
   flex-shrink: 0;
 }
 
+.teamPlayerInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  flex: 1;
+  min-width: 0;
+}
+
 .teamPlayerName {
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #f3f4f6;
-  flex: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .teamPlayerStars {
-  font-size: 0.8rem;
-  color: #facc15;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 /* Seção "De fora" */
 .benchCard {
   background-color: #141714;
-  border: 1px dashed rgba(245, 158, 11, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -142,28 +211,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9rem 1.25rem;
-  background-color: rgba(245, 158, 11, 0.08);
-  border-left: 4px solid #f59e0b;
+  gap: 0.75rem;
+  padding: 0.95rem 1.15rem;
+  background-color: #191d19;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .benchTitle {
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 800;
-  color: #fbbf24;
+  color: #ffffff;
   margin: 0;
-}
-
-.benchCount {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #d1d5db;
 }
 
 .benchPlayersGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
   padding: 0.75rem;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
-

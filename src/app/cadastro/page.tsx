@@ -4,9 +4,16 @@ import { useState, FormEvent, ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { ApiError } from "../../services/apiClient";
 import { registerUser } from "../../services/userService";
 import { loginUser } from "../../services/authService";
-import { setToken, setUsername } from "../../services/tokenService";
+import {
+  setToken,
+  setUsername,
+  consumePendingRedirect,
+  DEMO_TOKEN,
+  DEMO_USERNAME,
+} from "../../services/tokenService";
 import styles from "./page.module.css";
 
 interface FormData {
@@ -50,6 +57,8 @@ export default function CadastroPage() {
   function validate(): boolean {
     const newErrors: FormErrors = {};
     const username = formData.username.trim();
+    const email = formData.email.trim();
+    const senhaBytes = new TextEncoder().encode(formData.senha).length;
 
     if (!username) {
       newErrors.username = "Informe um nome de usuário";
@@ -59,9 +68,9 @@ export default function CadastroPage() {
       newErrors.username = "Use apenas letras, números e _ (sem espaços e sem ponto .)";
     }
 
-    if (!formData.email.trim()) {
+    if (!email) {
       newErrors.email = "Informe seu email";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = "Digite um email válido";
     }
 
@@ -69,6 +78,8 @@ export default function CadastroPage() {
       newErrors.senha = "Informe uma senha";
     } else if (formData.senha.length < 8) {
       newErrors.senha = "A senha deve ter pelo menos 8 caracteres";
+    } else if (formData.senha.length > 72 || senhaBytes > 72) {
+      newErrors.senha = "A senha deve ter no máximo 72 caracteres";
     } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/.test(formData.senha)) {
       newErrors.senha = "A senha deve conter pelo menos uma letra maiúscula, uma minúscula e um número";
     }
@@ -97,11 +108,36 @@ export default function CadastroPage() {
     try {
       await registerUser({ username, email, senha: formData.senha });
     } catch (falha) {
-      setErroApi(
-        falha instanceof Error
-          ? falha.message
-          : "Não foi possível criar a conta. Tente novamente."
-      );
+      if (falha instanceof ApiError && falha.status === 400 && falha.fieldErrors) {
+        const mappedErrors: FormErrors = {};
+        const unmappedMessages: string[] = [];
+
+        for (const [campo, mensagem] of Object.entries(falha.fieldErrors)) {
+          if (
+            campo === "username" ||
+            campo === "email" ||
+            campo === "senha" ||
+            campo === "confirmarSenha"
+          ) {
+            mappedErrors[campo] = mensagem;
+          } else {
+            unmappedMessages.push(`${campo}: ${mensagem}`);
+          }
+        }
+
+        if (Object.keys(mappedErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...mappedErrors }));
+        }
+        if (unmappedMessages.length > 0 || Object.keys(mappedErrors).length === 0) {
+          setErroApi(unmappedMessages.join(", ") || falha.message);
+        }
+      } else {
+        setErroApi(
+          falha instanceof Error
+            ? falha.message
+            : "Não foi possível criar a conta. Tente novamente."
+        );
+      }
       setCarregando(false);
       return;
     }
@@ -113,11 +149,17 @@ export default function CadastroPage() {
       if (userToSave) {
         setUsername(userToSave);
       }
-      router.push("/menu");
+      router.push(consumePendingRedirect() ?? "/menu");
     } catch {
-      // Conta criada, mas o login automático falhou: segue para o login manual
+      // Conta criada, mas o login automático falhou: segue para o login manual mantendo redirect pendente
       router.push("/login");
     }
+  }
+
+  function handleDemoLogin() {
+    setToken(DEMO_TOKEN);
+    setUsername(DEMO_USERNAME);
+    router.push(consumePendingRedirect() ?? "/menu");
   }
 
   return (
@@ -163,7 +205,7 @@ export default function CadastroPage() {
 
           <div className={styles.header}>
             <h1 className={styles.title}>Criar conta</h1>
-            <p className={styles.subtitle}>Cadastre-se para organizar suas rachas</p>
+            <p className={styles.subtitle}>Cadastre-se para organizar seus rachas</p>
           </div>
 
           <form className={styles.form} noValidate onSubmit={handleSubmit}>
@@ -317,6 +359,15 @@ export default function CadastroPage() {
               disabled={carregando}
             >
               {carregando ? "Criando conta..." : "Criar conta"}
+            </button>
+
+            <button
+              type="button"
+              id="cadastro-demo-btn"
+              className={styles.demoBtn}
+              onClick={handleDemoLogin}
+            >
+              ⚡ Entrar no Modo Demo
             </button>
           </form>
 
