@@ -26,6 +26,7 @@
   font-weight: 700;
   box-shadow: 0 10px 25px rgba(52, 211, 90, 0.3);
   z-index: 1000;
+  pointer-events: none;
   animation: slideUp 0.3s ease-out;
 }
 
@@ -96,6 +97,17 @@
   font-size: 0.875rem;
   color: #8a9a8a;
   font-weight: 500;
+}
+
+.rachaDescricao {
+  font-size: 0.85rem;
+  color: #c4ccc4;
+  margin: 0.1rem 0 0.15rem 0;
+  max-width: 520px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Toolbar Icons */
@@ -553,6 +565,29 @@
 
 .adminCrown {
   font-size: 0.85rem;
+}
+
+.playerBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.adminBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.3;
+  padding: 0.15rem 0.5rem;
+  border-radius: 20px;
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  white-space: nowrap;
 }
 
 .editBtn {
