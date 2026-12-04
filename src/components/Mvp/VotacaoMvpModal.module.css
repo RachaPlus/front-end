@@ -1,0 +1,663 @@
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 1rem;
+}
+
+.modalContent {
+  background-color: #141714;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: min(520px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+  animation: modalIn 0.2s ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.closeBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 1.15rem;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.closeBtn:hover:not(:disabled) {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.loadingText {
+  font-size: 0.9rem;
+  color: #9ca3af;
+  text-align: center;
+  padding: 1.25rem 0;
+  margin: 0;
+}
+
+.errorBox,
+.successBox {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  border-radius: 8px;
+  margin: 0 0 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.errorBox {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.successBox {
+  color: #34d35a;
+  background: rgba(52, 211, 90, 0.1);
+  border: 1px solid rgba(52, 211, 90, 0.3);
+  font-weight: 600;
+  animation: modalIn 0.2s ease-out;
+}
+
+.infoBox {
+  font-size: 0.88rem;
+  color: #9ca3af;
+  line-height: 1.5;
+  background-color: #101310;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.metaText {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hintText {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0.6rem 0 0 0;
+}
+
+/* ── Abrir votação (admin) ── */
+.abrirCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1rem;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.optional {
+  text-transform: none;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.textInput {
+  width: 100%;
+  min-width: 0;
+  background-color: #191d19;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  color: #e5e7eb;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.textInput:focus {
+  border-color: #34d35a;
+}
+
+/* ── Votação aberta ── */
+.votacaoHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.votacaoHeaderInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #34d35a;
+  background-color: rgba(52, 211, 90, 0.12);
+  border: 1px solid rgba(52, 211, 90, 0.3);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #34d35a;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.votacaoTitulo {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.totalVotos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.4rem 0.75rem;
+  line-height: 1.1;
+}
+
+.totalVotos strong {
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.totalVotos span {
+  font-size: 0.7rem;
+  color: #9ca3af;
+}
+
+.instrucao {
+  font-size: 0.85rem;
+  color: #9ca3af;
+  line-height: 1.45;
+  margin: 0 0 0.75rem 0;
+}
+
+.candidatosList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: min(340px, 45dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-bottom: 1rem;
+  padding-right: 2px;
+}
+
+.candidatoCard {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.candidatoCard:hover:not(:disabled) {
+  border-color: rgba(52, 211, 90, 0.4);
+}
+
+.candidatoCard:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.candidatoAtivo {
+  border-color: #34d35a;
+  background-color: rgba(52, 211, 90, 0.08);
+  box-shadow: 0 0 0 1px rgba(52, 211, 90, 0.35) inset;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #1e231e;
+  color: #e5e7eb;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.candidatoInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.candidatoNomeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.candidatoNome {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f3f4f6;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tagVoce,
+.tagMeuVoto {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.tagVoce {
+  color: #93c5fd;
+  background-color: rgba(59, 130, 246, 0.14);
+}
+
+.tagMeuVoto {
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.14);
+}
+
+.candidatoMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ovr {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #facc15;
+  white-space: nowrap;
+}
+
+.radioMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  color: #0a0c0a;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.radioMarkAtivo {
+  background-color: #34d35a;
+  border-color: #34d35a;
+}
+
+.adminArea {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.confirmBox {
+  background-color: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.confirmBox p {
+  font-size: 0.85rem;
+  color: #fde68a;
+  line-height: 1.45;
+  margin: 0 0 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* ── Resultado / último MVP ── */
+.resultadoCard {
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  min-width: 0;
+}
+
+.resultadoDestaque {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: linear-gradient(
+    160deg,
+    rgba(250, 204, 21, 0.14) 0%,
+    #101310 60%
+  );
+  animation: modalIn 0.25s ease-out;
+}
+
+.resultadoTopo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.resultadoLabel {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #facc15;
+}
+
+.vencedorRow {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.trofeu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 1.6rem;
+  background: radial-gradient(
+    circle,
+    rgba(250, 204, 21, 0.3) 0%,
+    rgba(250, 204, 21, 0.08) 70%
+  );
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.vencedorInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.vencedorNome {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.votosTag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  background-color: rgba(255, 255, 255, 0.08);
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.semVotos {
+  font-size: 0.88rem;
+  color: #9ca3af;
+  margin: 0;
+}
+
+.apuracaoList {
+  list-style: none;
+  margin: 0.85rem 0 0 0;
+  padding: 0.65rem 0 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.apuracaoItem {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  color: #d1d5db;
+  min-width: 0;
+}
+
+.apuracaoVencedor {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.apuracaoPos {
+  width: 1.8rem;
+  flex-shrink: 0;
+  color: #9ca3af;
+  font-weight: 700;
+}
+
+.apuracaoNome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.apuracaoVotos {
+  flex-shrink: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── Botões ── */
+.btnPrimary,
+.btnGold,
+.btnSecondary,
+.btnDanger {
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.65rem 1.1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btnPrimary {
+  background-color: #34d35a;
+  color: #0a0c0a;
+  border: none;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background-color: #22c55e;
+}
+
+.btnGold {
+  background-color: rgba(250, 204, 21, 0.14);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.btnGold:hover:not(:disabled) {
+  background-color: rgba(250, 204, 21, 0.24);
+}
+
+.btnSecondary {
+  background-color: #1e231e;
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+}
+
+.btnSecondary:hover:not(:disabled) {
+  background-color: #283028;
+}
+
+.btnDanger {
+  background-color: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+}
+
+.btnDanger:hover:not(:disabled) {
+  background-color: rgba(248, 113, 113, 0.24);
+}
+
+.btnFull {
+  width: 100%;
+}
+
+.btnPrimary:disabled,
+.btnGold:disabled,
+.btnSecondary:disabled,
+.btnDanger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .modalOverlay {
+    padding: 0.75rem;
+  }
+
+  .modalContent {
+    padding: 1.25rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .title {
+    font-size: 1.1rem;
+  }
+
+  .candidatoCard {
+    gap: 0.6rem;
+    padding: 0.6rem;
+  }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
+  }
+
+  .trofeu {
+    width: 44px;
+    height: 44px;
+    font-size: 1.35rem;
+  }
+
+  .confirmActions {
+    flex-direction: column-reverse;
+  }
+
+  .confirmActions button {
+    width: 100%;
+  }
+}
