@@ -26,6 +26,7 @@
   font-weight: 700;
   box-shadow: 0 10px 25px rgba(52, 211, 90, 0.3);
   z-index: 1000;
+  pointer-events: none;
   animation: slideUp 0.3s ease-out;
 }
 
@@ -1032,5 +1033,356 @@
   .modalContent {
     padding: 1.25rem;
     max-width: calc(100vw - 1.5rem);
+  }
+}
+
+/* ── Sessão de Racha ── */
+.sessaoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  margin: -1rem 0 1.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #141714;
+}
+
+.mvpBanner + .sessaoBar {
+  margin-top: -0.75rem;
+}
+
+.sessaoBarAtiva {
+  border-color: rgba(52, 211, 90, 0.45);
+  background: linear-gradient(90deg, rgba(52, 211, 90, 0.12) 0%, #141714 75%);
+}
+
+.sessaoBarInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.sessaoLiveDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #34d35a;
+  box-shadow: 0 0 0 4px rgba(52, 211, 90, 0.18);
+  animation: mvpPulse 1.6s ease-in-out infinite;
+}
+
+.sessaoBarTexto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.sessaoBarTexto strong {
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+
+.sessaoBarAtiva .sessaoBarTexto strong {
+  color: #34d35a;
+}
+
+.sessaoBarMeta {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  overflow-wrap: anywhere;
+}
+
+.sessaoBarActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.sessaoBtnPlacar,
+.sessaoBtnFinalizar,
+.sessaoBtnDescartar {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.sessaoBtnPlacar {
+  background-color: #34d35a;
+  color: #0a0c0a;
+  border: none;
+}
+
+.sessaoBtnPlacar:hover {
+  background-color: #22c55e;
+}
+
+.sessaoBtnFinalizar {
+  background-color: transparent;
+  color: #34d35a;
+  border: 1px solid rgba(52, 211, 90, 0.5);
+}
+
+.sessaoBtnFinalizar:hover {
+  background-color: rgba(52, 211, 90, 0.1);
+}
+
+.sessaoBtnDescartar {
+  background-color: transparent;
+  color: #9ca3af;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sessaoBtnDescartar:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Badges do card (posição + temporária) */
+.playerBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tempBadge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fb923c;
+  background-color: rgba(251, 146, 60, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.35);
+  border-radius: 6px;
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* Linha de controles da sessão no card do jogador */
+.sessaoPlayerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding-top: 0.45rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.tempPosBtn,
+.counterBtn {
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.tempPosBtn {
+  background-color: transparent;
+  color: #fb923c;
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  padding: 0.25rem 0.55rem;
+}
+
+.tempPosBtn:hover {
+  background-color: rgba(251, 146, 60, 0.1);
+}
+
+.partidasCounter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.partidasLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #d1d5db;
+  white-space: nowrap;
+  margin-right: 0.1rem;
+}
+
+.counterBtn {
+  min-width: 30px;
+  background-color: #1e231e;
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.25rem 0.4rem;
+}
+
+.counterBtn:hover:not(:disabled) {
+  background-color: #283028;
+}
+
+.counterBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Modal de posição temporária */
+.posTempGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 1rem 0 0.25rem 0;
+}
+
+.posTempOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  background-color: #1e231e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 0.6rem 0.4rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.posTempOption:hover {
+  border-color: rgba(52, 211, 90, 0.4);
+}
+
+.posTempOptionActive {
+  color: #0a0c0a;
+  background-color: #34d35a;
+  border-color: #34d35a;
+}
+
+.posTempOficial {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+/* Edição / confirmações */
+.fieldHint {
+  font-size: 0.75rem;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+.confirmText {
+  font-size: 0.9rem;
+  color: #d1d5db;
+  line-height: 1.5;
+  margin: 0 0 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.confirmWarn {
+  font-size: 0.82rem;
+  color: #fde68a;
+  line-height: 1.45;
+  background-color: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  margin: 0 0 1rem 0;
+}
+
+.btnDangerSolid {
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btnDangerSolid:hover {
+  background-color: #b91c1c;
+}
+
+.btnPrimaryGreen:disabled,
+.btnDangerSolid:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .sessaoBar {
+    margin: -0.5rem 0 1rem 0;
+  }
+
+  .mvpBanner + .sessaoBar {
+    margin-top: -0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Muitos ícones: a barra vai para uma linha própria e o título ganha espaço */
+  .topHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbarIcons {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: space-around;
+  }
+
+  .sessaoBar {
+    padding: 0.7rem;
+  }
+
+  .sessaoBar > .btnPrimaryGreen {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .sessaoBarActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .sessaoBtnPlacar {
+    grid-column: 1 / -1;
+  }
+
+  .sessaoBtnPlacar,
+  .sessaoBtnFinalizar,
+  .sessaoBtnDescartar {
+    white-space: normal;
+  }
+
+  .modalActionsStack {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .modalActionsStack > button {
+    width: 100%;
+    justify-content: center;
   }
 }

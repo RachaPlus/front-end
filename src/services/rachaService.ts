@@ -1,4 +1,4 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest, ApiError } from "./apiClient";
 import { DEMO_USERNAME, isDemoToken } from "./tokenService";
 import {
   identificarEsporte,
@@ -43,6 +43,15 @@ export interface SalvarMembroDTO {
   notaInicial?: number;
 }
 
+/**
+ * Edição de membro: o nome é opcional para perfis vinculados a uma conta
+ * (o nome exibido continua sendo o username) — nesse caso envia só a posição.
+ */
+export interface AtualizarMembroDTO {
+  nome?: string;
+  posicao: string;
+}
+
 export type PayloadAvaliacao =
   | { tipo: "GERAL"; nota: number }
   | { tipo: "AVANCADA"; atributos: Record<string, number> };
@@ -70,6 +79,8 @@ export interface EquilibrarTimesOpcoes {
   timesTravados?: string[][];
   partidasJogadas?: Record<string, number>;
   prioridadeEquilibrio?: PrioridadeEquilibrio;
+  /** memberId → posição usada só neste sorteio (não altera a posição oficial). */
+  posicoesTemporarias?: Record<string, string>;
 }
 
 type Bruto = Record<string, unknown>;
@@ -527,18 +538,23 @@ export async function atualizarMembro(
   token: string,
   rachaId: string,
   memberId: string,
-  dados: SalvarMembroDTO
+  dados: AtualizarMembroDTO
 ): Promise<MembroRacha> {
   const posicaoCodigo = normalizarCodigoPosicao(dados.posicao);
+  const nomeLimpo = dados.nome?.trim() || undefined;
 
   if (isDemoToken(token)) {
     const atuais = obterMembrosDemo(rachaId);
-    let atualizado: MembroRacha = {
-      id: memberId,
-      nome: dados.nome,
-      posicao: posicaoCodigo,
-      notaInicial: dados.notaInicial ?? 3.0,
-    };
+    const alvo = atuais.find((m) => m.id === memberId);
+    if (!alvo) throw new ApiError(404, "Jogador não encontrado.");
+    const souAdmin = atuais.some(
+      (m) => m.userId === "demo-user-id" && m.papel === "ADMIN"
+    );
+    if (!souAdmin && alvo.userId !== "demo-user-id") {
+      throw new ApiError(403, "Você só pode editar o seu próprio perfil.");
+    }
+
+    let atualizado: MembroRacha = alvo;
 
     const novosMembros = atuais.map((m) => {
       if (m.id !== memberId) return m;
@@ -553,7 +569,8 @@ export async function atualizarMembro(
       }
       atualizado = {
         ...m,
-        nome: dados.nome,
+        // Perfil vinculado mantém o nome da conta
+        nome: m.userId ? m.nome : (nomeLimpo ?? m.nome),
         posicao: posicaoCodigo,
         notaInicial: novaNota,
         minhaNota: novaMinhaNota,
@@ -569,15 +586,28 @@ export async function atualizarMembro(
     `/api/v1/rachas/${rachaId}/members/${memberId}`,
     {
       method: "PUT",
-      body: JSON.stringify({
-        nome: dados.nome,
-        posicao: posicaoCodigo,
-      }),
+      body: JSON.stringify(
+        nomeLimpo
+          ? { nome: nomeLimpo, posicao: posicaoCodigo }
+          : { posicao: posicaoCodigo }
+      ),
     },
     token
-  );
+  ).catch((falha) => {
+    // apiClient traduz 403 como "Acesso não autorizado."; contextualiza aqui
+    if (falha instanceof ApiError && falha.status === 403) {
+      throw new ApiError(
+        403,
+        "Você só pode editar o seu próprio perfil.",
+        falha.fieldErrors
+      );
+    }
+    throw falha;
+  });
 
-  return normalizarMembro(((data ?? { ...dados, id: memberId, posicao: posicaoCodigo }) as unknown) as Bruto);
+  return normalizarMembro(
+    ((data ?? { nome: nomeLimpo, id: memberId, posicao: posicaoCodigo }) as unknown) as Bruto
+  );
 }
 
 export async function removerMembro(
@@ -696,6 +726,7 @@ export async function equilibrarTimes(
       timesTravados: opcoes?.timesTravados,
       partidasJogadas: opcoes?.partidasJogadas,
       prioridadeEquilibrio: opcoes?.prioridadeEquilibrio,
+      posicoesTemporarias: opcoes?.posicoesTemporarias,
     });
   }
 
@@ -715,6 +746,12 @@ export async function equilibrarTimes(
   }
   if (opcoes?.prioridadeEquilibrio) {
     body.prioridadeEquilibrio = opcoes.prioridadeEquilibrio;
+  }
+  if (
+    opcoes?.posicoesTemporarias &&
+    Object.keys(opcoes.posicoesTemporarias).length > 0
+  ) {
+    body.posicoesTemporarias = opcoes.posicoesTemporarias;
   }
 
   const data = await apiRequest<unknown>(
