@@ -15,6 +15,7 @@ import {
   avaliarMembro,
   equilibrarTimes,
   type MembroRacha,
+  type Racha,
   type PayloadAvaliacao,
   type PrioridadeEquilibrio,
   type TipoAvaliacao,
@@ -35,6 +36,7 @@ import PositionBadge from "../../components/PositionBadge/PositionBadge";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
 import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
 import SolicitacoesModal from "../../components/Convite/SolicitacoesModal";
+import ConfiguracoesRachaModal from "../../components/Racha/ConfiguracoesRachaModal";
 import TimesPanel, {
   type TimeEquilibrado,
   type GrupoDeFora,
@@ -96,6 +98,8 @@ export default function RachaDetailClient() {
 
   // Racha state
   const [rachaNome, setRachaNome] = useState("Carregando...");
+  const [rachaDescricao, setRachaDescricao] = useState("");
+  const [rachaEsporte, setRachaEsporte] = useState("");
   const [esporteChave, setEsporteChave] = useState<EsporteChave>("FUTEBOL");
   const [carregandoDados, setCarregandoDados] = useState(true);
 
@@ -125,6 +129,7 @@ export default function RachaDetailClient() {
     string | null
   >(null);
   const [erroSolicitacoes, setErroSolicitacoes] = useState("");
+  const [showConfigModal, setShowConfigModal] = useState(false);
 
   // Form state for add/edit/rate player
   const [formName, setFormName] = useState("");
@@ -197,6 +202,8 @@ export default function RachaDetailClient() {
         const [dadosRacha, listaMembros] = res;
         const chave = identificarEsporte(dadosRacha.esporte);
         setRachaNome(dadosRacha.nome || "Detalhes do Racha");
+        setRachaDescricao(dadosRacha.descricao ?? "");
+        setRachaEsporte(dadosRacha.esporte ?? "");
         setEsporteChave(chave);
         setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
         setPlayers(listaMembros.map((m) => membroParaPlayer(m, true)));
@@ -274,6 +281,56 @@ export default function RachaDetailClient() {
       cancelado = true;
     };
   }, [ehAdminDoRacha, rachaId]);
+
+  const meuMemberId = useMemo(
+    () => players.find((p) => ehProprioUsuario(p))?.id ?? null,
+    [players, ehProprioUsuario]
+  );
+
+  const membrosGestao = useMemo(
+    () =>
+      players.map((p) => ({
+        id: p.id,
+        nome: p.name,
+        papel: p.papel,
+        userId: p.userId,
+        username: p.username,
+      })),
+    [players]
+  );
+
+  const handleRachaAtualizado = (racha: Racha) => {
+    setRachaNome(racha.nome);
+    setRachaDescricao(racha.descricao ?? "");
+    // Feedback de sucesso já é exibido dentro do modal
+  };
+
+  const handlePapelAlterado = (membro: MembroRacha) => {
+    const novoPapel = membro.papel ?? "PLAYER";
+    setPlayers((prev) =>
+      prev.map((p) => (p.id === membro.id ? { ...p, papel: novoPapel } : p))
+    );
+
+    if (membro.id === meuMemberId && novoPapel !== "ADMIN") {
+      setShowConfigModal(false);
+      setShowConviteModal(false);
+      setShowSolicitacoesModal(false);
+      showToast("Você deixou de ser administrador deste racha.");
+      return;
+    }
+
+    const nome = players.find((p) => p.id === membro.id)?.name ?? "Jogador";
+    showToast(
+      novoPapel === "ADMIN"
+        ? `${nome} agora é administrador!`
+        : `${nome} deixou de ser administrador.`
+    );
+  };
+
+  const handleRachaExcluido = () => {
+    setShowConfigModal(false);
+    router.replace("/menu");
+  };
 
   const toggleConfirmed = (id: string) => {
     setPlayers((prev) =>
@@ -811,7 +868,18 @@ export default function RachaDetailClient() {
             </svg>
           </Link>
           <div className={styles.headerTitleGroup}>
-            <h1 className={styles.rachaTitle}>{rachaNome}</h1>
+            <h1 className={styles.rachaTitle} title={rachaNome}>
+              {rachaNome}
+            </h1>
+            {rachaDescricao && (
+              <p
+                className={styles.rachaDescricao}
+                title={rachaDescricao}
+                id="racha-descricao"
+              >
+                {rachaDescricao}
+              </p>
+            )}
             <span className={styles.rachaSubtitle}>
               {confirmedCount}/{totalCount} Confirmados
             </span>
@@ -875,6 +943,30 @@ export default function RachaDetailClient() {
                   {solicitacoesPendentes.length}
                 </span>
               )}
+            </button>
+          )}
+          {ehAdminDoRacha && (
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={() => setShowConfigModal(true)}
+              title="Configurações do racha"
+              aria-label="Configurações do racha"
+              id="btn-config-racha"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
             </button>
           )}
         </div>
@@ -1115,7 +1207,18 @@ export default function RachaDetailClient() {
                       </div>
 
                       <div className={styles.playerBottomRow}>
-                        <PositionBadge posicao={player.position} />
+                        <span className={styles.playerBadges}>
+                          <PositionBadge posicao={player.position} />
+                          {player.papel === "ADMIN" && (
+                            <span
+                              className={styles.adminBadge}
+                              title="Administrador do racha"
+                              id={`admin-badge-${player.id}`}
+                            >
+                              👑 Admin
+                            </span>
+                          )}
+                        </span>
                         {renderStars(player.rating, player.id)}
                       </div>
                     </div>
@@ -1406,6 +1509,23 @@ export default function RachaDetailClient() {
         onAprovar={handleAprovarSolicitacao}
         onRecusar={handleRecusarSolicitacao}
         onClose={() => setShowSolicitacoesModal(false)}
+      />
+
+      {/* ── Configurações do Racha (Admin) ── */}
+      <ConfiguracoesRachaModal
+        aberto={showConfigModal && ehAdminDoRacha}
+        token={getToken() ?? ""}
+        rachaId={rachaId}
+        nome={rachaNome}
+        descricao={rachaDescricao}
+        esporte={rachaEsporte}
+        membros={membrosGestao}
+        meuMemberId={meuMemberId}
+        onRachaAtualizado={handleRachaAtualizado}
+        onPapelAlterado={handlePapelAlterado}
+        onRachaExcluido={handleRachaExcluido}
+        onClose={() => setShowConfigModal(false)}
+        onAuthError={tratarErroAuth}
       />
     </div>
   );

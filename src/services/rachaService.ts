@@ -1,4 +1,4 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest, ApiError } from "./apiClient";
 import { DEMO_USERNAME, isDemoToken } from "./tokenService";
 import {
   identificarEsporte,
@@ -601,6 +601,173 @@ export async function removerMembro(
     },
     token
   );
+}
+
+// ── Gestão do racha (renomear, excluir, papéis) ──
+
+export type PapelMembro = "ADMIN" | "PLAYER";
+
+export interface AtualizarRachaDTO {
+  nome: string;
+  descricao?: string | null;
+}
+
+const MSG_SOMENTE_ADMIN = "Apenas administradores podem gerenciar este racha.";
+const MSG_ULTIMO_ADMIN = "O racha precisa ter pelo menos um administrador.";
+const MSG_PERFIL_VIRTUAL =
+  "Perfis virtuais (sem conta vinculada) não podem ser promovidos a administrador.";
+
+// O apiClient traduz 409/403 com mensagens genéricas (cadastro/acesso);
+// aqui reescrevemos para o contexto de gestão do racha.
+async function comMensagensGestao<T>(
+  requisicao: Promise<T>,
+  mensagens: Partial<Record<400 | 403 | 404 | 409, string>>
+): Promise<T> {
+  try {
+    return await requisicao;
+  } catch (falha) {
+    if (falha instanceof ApiError) {
+      const msg = mensagens[falha.status as 400 | 403 | 404 | 409];
+      // 400 pode trazer mensagem útil do backend: só substitui a genérica
+      const manterOriginal =
+        falha.status === 400 && !falha.message.startsWith("Dados inválidos");
+      if (msg && !manterOriginal) {
+        throw new ApiError(falha.status, msg, falha.fieldErrors);
+      }
+    }
+    throw falha;
+  }
+}
+
+function garantirAdminDemo(rachaId: string): MembroRacha[] {
+  const membros = obterMembrosDemo(rachaId);
+  const souAdmin = membros.some(
+    (m) =>
+      (m.userId === "demo-user-id" || m.username === DEMO_USERNAME) &&
+      m.papel === "ADMIN"
+  );
+  if (!souAdmin) throw new ApiError(403, MSG_SOMENTE_ADMIN);
+  return membros;
+}
+
+// PUT /api/v1/rachas/{id} → { nome, descricao }
+export async function atualizarRacha(
+  token: string,
+  rachaId: string,
+  dados: AtualizarRachaDTO
+): Promise<Racha> {
+  const nome = dados.nome.trim();
+  const descricao = dados.descricao?.trim() || null;
+  if (!nome) {
+    throw new ApiError(400, "Informe o nome do racha.");
+  }
+
+  if (isDemoToken(token)) {
+    garantirAdminDemo(rachaId);
+    const rachas = obterRachasDemo();
+    const atual = rachas.find((r) => r.id === rachaId);
+    if (!atual) throw new ApiError(404, "Racha não encontrado.");
+    const atualizado: Racha = {
+      ...atual,
+      nome,
+      descricao: descricao ?? undefined,
+    };
+    salvarRachasDemo(rachas.map((r) => (r.id === rachaId ? atualizado : r)));
+    return atualizado;
+  }
+
+  const data = await comMensagensGestao(
+    apiRequest<unknown>(
+      `/api/v1/rachas/${rachaId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ nome, descricao }),
+      },
+      token
+    ),
+    {
+      403: MSG_SOMENTE_ADMIN,
+      404: "Racha não encontrado.",
+      409: "Já existe um racha com este nome.",
+    }
+  );
+
+  const normalizado = normalizarRacha((data ?? {}) as Bruto);
+  return {
+    ...normalizado,
+    id: normalizado.id || rachaId,
+    nome: data ? normalizado.nome : nome,
+    descricao: data ? normalizado.descricao : descricao ?? undefined,
+  };
+}
+
+// DELETE /api/v1/rachas/{id} → 204
+export async function excluirRacha(token: string, rachaId: string): Promise<void> {
+  if (isDemoToken(token)) {
+    garantirAdminDemo(rachaId);
+    salvarRachasDemo(obterRachasDemo().filter((r) => r.id !== rachaId));
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(`${DEMO_MEMBERS_PREFIX}${rachaId}`);
+      localStorage.removeItem(`rachaplus:demo:solicitacoes:${rachaId}`);
+    }
+    return;
+  }
+
+  await comMensagensGestao(
+    apiRequest<unknown>(`/api/v1/rachas/${rachaId}`, { method: "DELETE" }, token),
+    { 403: MSG_SOMENTE_ADMIN, 404: "Racha não encontrado." }
+  );
+}
+
+// PATCH /api/v1/rachas/{id}/members/{memberId}/papel → { papel }
+export async function alterarPapelMembro(
+  token: string,
+  rachaId: string,
+  memberId: string,
+  papel: PapelMembro
+): Promise<MembroRacha> {
+  if (isDemoToken(token)) {
+    const membros = garantirAdminDemo(rachaId);
+    const alvo = membros.find((m) => m.id === memberId);
+    if (!alvo) throw new ApiError(404, "Jogador não encontrado neste racha.");
+    if (papel === "ADMIN" && !alvo.userId) {
+      throw new ApiError(400, MSG_PERFIL_VIRTUAL);
+    }
+    if (papel === "PLAYER" && alvo.papel === "ADMIN") {
+      const totalAdmins = membros.filter((m) => m.papel === "ADMIN").length;
+      if (totalAdmins <= 1) throw new ApiError(409, MSG_ULTIMO_ADMIN);
+    }
+    const atualizado: MembroRacha = { ...alvo, papel };
+    salvarMembrosDemo(
+      rachaId,
+      membros.map((m) => (m.id === memberId ? atualizado : m))
+    );
+    return atualizado;
+  }
+
+  const data = await comMensagensGestao(
+    apiRequest<unknown>(
+      `/api/v1/rachas/${rachaId}/members/${memberId}/papel`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ papel }),
+      },
+      token
+    ),
+    {
+      400: MSG_PERFIL_VIRTUAL,
+      403: MSG_SOMENTE_ADMIN,
+      404: "Jogador não encontrado neste racha.",
+      409: MSG_ULTIMO_ADMIN,
+    }
+  );
+
+  const membro = normalizarMembro(((data ?? {}) as unknown) as Bruto);
+  return {
+    ...membro,
+    id: membro.id || memberId,
+    papel: membro.papel ?? papel,
+  };
 }
 
 export async function avaliarMembro(

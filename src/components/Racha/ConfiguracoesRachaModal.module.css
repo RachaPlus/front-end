@@ -1,0 +1,531 @@
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 1rem;
+}
+
+.modalContent {
+  background-color: #141714;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: min(540px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+  animation: modalIn 0.2s ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.closeBtn {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 1.15rem;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.closeBtn:hover:not(:disabled) {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Seções ── */
+.section {
+  background-color: #101310;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  min-width: 0;
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+.sectionHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.sectionTitle {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 0.75rem 0;
+}
+
+.sectionHeaderRow .sectionTitle {
+  margin: 0;
+}
+
+.sectionHint {
+  font-size: 0.8rem;
+  color: #9ca3af;
+  line-height: 1.45;
+  margin: 0 0 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.sectionHint:last-child {
+  margin: 0.75rem 0 0 0;
+}
+
+.countPill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #facc15;
+  background-color: rgba(250, 204, 21, 0.12);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  white-space: nowrap;
+}
+
+/* ── Formulário ── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.optional {
+  text-transform: none;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  min-width: 0;
+  background-color: #191d19;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  color: #e5e7eb;
+  font-size: 0.9rem;
+  font-family: inherit;
+  outline: none;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: #34d35a;
+}
+
+.counter {
+  align-self: flex-end;
+  font-size: 0.7rem;
+  color: #6b7280;
+}
+
+.readonlyRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.readonlyValue {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  background-color: #1e231e;
+  border-radius: 6px;
+  padding: 0.2rem 0.6rem;
+}
+
+.readonlyHint {
+  font-size: 0.72rem;
+  color: #6b7280;
+}
+
+/* ── Feedback ── */
+.errorBox,
+.successBox {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  border-radius: 8px;
+  margin: 0 0 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.form .errorBox,
+.form .successBox {
+  margin: 0;
+}
+
+.errorBox {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.successBox {
+  color: #34d35a;
+  background: rgba(52, 211, 90, 0.1);
+  border: 1px solid rgba(52, 211, 90, 0.3);
+  font-weight: 600;
+}
+
+.warnBox {
+  background-color: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.warnBox p {
+  font-size: 0.85rem;
+  color: #fde68a;
+  line-height: 1.45;
+  margin: 0 0 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.emptyBox {
+  font-size: 0.85rem;
+  color: #9ca3af;
+  text-align: center;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+
+/* ── Lista de admins ── */
+.memberList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.memberItem {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  background-color: #141714;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+}
+
+.memberAdmin {
+  border-color: rgba(250, 204, 21, 0.35);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #1e231e;
+  color: #e5e7eb;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.memberAdmin .avatar {
+  background-color: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+}
+
+.memberInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.memberNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.memberName {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f3f4f6;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagVoce {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  color: #93c5fd;
+  background-color: rgba(59, 130, 246, 0.14);
+  white-space: nowrap;
+}
+
+.roleAdmin,
+.rolePlayer {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.roleAdmin {
+  color: #facc15;
+}
+
+.rolePlayer {
+  color: #9ca3af;
+}
+
+/* ── Zona de perigo ── */
+.dangerZone {
+  border-color: rgba(248, 113, 113, 0.35);
+  background-color: rgba(248, 113, 113, 0.04);
+}
+
+.dangerTitle {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #f87171;
+  margin: 0 0 0.5rem 0;
+}
+
+.confirmDelete {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.confirmLabel {
+  font-size: 0.82rem;
+  color: #d1d5db;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.confirmLabel strong {
+  color: #ffffff;
+}
+
+.inlineActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* ── Botões ── */
+.btnPrimary,
+.btnSecondary,
+.btnOutline,
+.btnDanger,
+.btnDangerOutline {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btnPrimary {
+  align-self: flex-end;
+  background-color: #34d35a;
+  color: #0a0c0a;
+  border: none;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background-color: #22c55e;
+}
+
+.btnSecondary {
+  background-color: #1e231e;
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+}
+
+.btnSecondary:hover:not(:disabled) {
+  background-color: #283028;
+}
+
+.btnOutline,
+.btnDangerOutline {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.btnOutline {
+  background-color: transparent;
+  color: #34d35a;
+  border: 1px solid rgba(52, 211, 90, 0.45);
+}
+
+.btnOutline:hover:not(:disabled) {
+  background-color: rgba(52, 211, 90, 0.1);
+}
+
+.btnDangerOutline {
+  background-color: transparent;
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.btnDangerOutline:hover:not(:disabled) {
+  background-color: rgba(248, 113, 113, 0.1);
+}
+
+.btnDanger {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: none;
+}
+
+.btnDanger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.btnPrimary:disabled,
+.btnSecondary:disabled,
+.btnOutline:disabled,
+.btnDanger:disabled,
+.btnDangerOutline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .modalOverlay {
+    padding: 0.75rem;
+  }
+
+  .modalContent {
+    padding: 1.25rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .title {
+    font-size: 1.1rem;
+  }
+
+  .section {
+    padding: 0.85rem;
+  }
+
+  .btnPrimary,
+  .dangerZone > .btnDanger {
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .inlineActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .inlineActions button {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .memberItem {
+    gap: 0.5rem;
+    padding: 0.55rem;
+  }
+
+  .btnOutline,
+  .btnDangerOutline {
+    font-size: 0.72rem;
+    padding: 0.4rem 0.55rem;
+  }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+  }
+}
