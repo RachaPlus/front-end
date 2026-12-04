@@ -30,8 +30,23 @@ import {
   POSICOES_POR_ESPORTE,
   identificarEsporte,
   ehPosicaoValidaParaEsporte,
+  obterLabelPosicao,
   type EsporteChave,
 } from "../../constants/posicoes";
+import {
+  calcularVencedor,
+  carregarSessaoLocal,
+  formatarDataHoraLocal,
+  lerDataHoraLocal,
+  removerSessaoLocal,
+  salvarSessao,
+  salvarSessaoLocal,
+  type JogadorSessao,
+  type PartidaSessaoDTO,
+  type PlacarEmAndamento,
+} from "../../services/sessaoService";
+import PlacarAoVivoModal from "../../components/Sessao/PlacarAoVivoModal";
+import HistoricoSessoesModal from "../../components/Sessao/HistoricoSessoesModal";
 import PositionBadge from "../../components/PositionBadge/PositionBadge";
 import AvaliarJogadorModal from "../../components/AvaliarJogadorModal/AvaliarJogadorModal";
 import CompartilharConviteModal from "../../components/Convite/CompartilharConviteModal";
@@ -48,6 +63,7 @@ import {
 import TimesPanel, {
   type TimeEquilibrado,
   type GrupoDeFora,
+  type JogadorTime,
 } from "../../components/TimesPanel/TimesPanel";
 import styles from "./page.module.css";
 
@@ -75,6 +91,27 @@ const FORMATOS_POR_ESPORTE: Record<
   BASQUETE: { opcoes: ["2x2", "3x3", "4x4", "5x5"], padrao: "5x5" },
   VOLEI: { opcoes: ["2x2", "4x4", "5x5", "6x6"], padrao: "6x6" },
 };
+
+/** Estado da sessão em andamento (o restante do snapshot vem da própria tela). */
+interface SessaoEmAndamento {
+  iniciadoEm: string;
+  posicoesTemporarias: Record<string, string>;
+  partidasJogadas: Record<string, number>;
+  partidas: PartidaSessaoDTO[];
+  placarAtual: PlacarEmAndamento | null;
+}
+
+function jogadorTimeParaSessao(j: JogadorTime): JogadorSessao {
+  return { membroId: j.id, nome: j.nome, posicao: j.posicao, nota: j.nota };
+}
+
+function formatarHora(iso: string): string {
+  const data = lerDataHoraLocal(iso);
+  if (!data) return "";
+  return `${String(data.getHours()).padStart(2, "0")}:${String(
+    data.getMinutes()
+  ).padStart(2, "0")}`;
+}
 
 function membroParaPlayer(m: MembroRacha, confirmed = true): Player {
   return {
@@ -143,6 +180,19 @@ export default function RachaDetailClient() {
   const [estadoMvp, setEstadoMvp] = useState<EstadoVotacaoMvp | null>(null);
   const [showVotacaoMvpModal, setShowVotacaoMvpModal] = useState(false);
   const [showRankingMvpModal, setShowRankingMvpModal] = useState(false);
+
+  // Sessão de racha (snapshot local) e histórico
+  const [sessao, setSessao] = useState<SessaoEmAndamento | null>(null);
+  const [showPlacarModal, setShowPlacarModal] = useState(false);
+  const [showHistoricoModal, setShowHistoricoModal] = useState(false);
+  const [confirmacaoSessao, setConfirmacaoSessao] = useState<
+    "FINALIZAR" | "DESCARTAR" | null
+  >(null);
+  const [finalizandoSessao, setFinalizandoSessao] = useState(false);
+  const [erroSessao, setErroSessao] = useState("");
+  const [posicaoTempPlayer, setPosicaoTempPlayer] = useState<Player | null>(
+    null
+  );
 
   // Form state for add/edit/rate player
   const [formName, setFormName] = useState("");
@@ -218,8 +268,37 @@ export default function RachaDetailClient() {
         setRachaDescricao(dadosRacha.descricao ?? "");
         setRachaEsporte(dadosRacha.esporte ?? "");
         setEsporteChave(chave);
-        setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
-        setPlayers(listaMembros.map((m) => membroParaPlayer(m, true)));
+
+        // Restaura a sessão em andamento (snapshot local), se existir
+        const snapshot = carregarSessaoLocal(rachaId);
+        const presencas = new Map(
+          (snapshot?.jogadores ?? []).map((j) => [j.id, j.confirmado])
+        );
+        setPlayers(
+          listaMembros.map((m) =>
+            membroParaPlayer(m, presencas.get(m.id) ?? true)
+          )
+        );
+
+        if (!snapshot) {
+          setSelectedFormat(FORMATOS_POR_ESPORTE[chave].padrao);
+          return;
+        }
+
+        setSelectedFormat(
+          FORMATOS_POR_ESPORTE[chave].opcoes.includes(snapshot.formato)
+            ? snapshot.formato
+            : FORMATOS_POR_ESPORTE[chave].padrao
+        );
+        setTeams(snapshot.times);
+        setDeFora(snapshot.deFora);
+        setSessao({
+          iniciadoEm: snapshot.iniciadoEm,
+          posicoesTemporarias: snapshot.posicoesTemporarias,
+          partidasJogadas: snapshot.partidasJogadas,
+          partidas: snapshot.partidas,
+          placarAtual: snapshot.placarAtual,
+        });
       })
       .catch((falha) => {
         if (cancelado) return;
@@ -245,6 +324,26 @@ export default function RachaDetailClient() {
       cancelado = true;
     };
   }, [rachaId, router, showToast, tratarErroAuth]);
+
+  // Mantém o snapshot local sempre atualizado enquanto a sessão estiver ativa
+  useEffect(() => {
+    if (!sessao || !rachaId) return;
+    salvarSessaoLocal({
+      versao: 1,
+      rachaId,
+      ...sessao,
+      formato: selectedFormat,
+      jogadores: players.map((p) => ({
+        id: p.id,
+        nome: p.name,
+        posicao: p.position,
+        nota: p.rating,
+        confirmado: p.confirmed,
+      })),
+      times: teams,
+      deFora,
+    });
+  }, [sessao, rachaId, players, selectedFormat, teams, deFora]);
 
   const confirmedCount = useMemo(
     () => players.filter((p) => p.confirmed).length,
@@ -399,6 +498,169 @@ export default function RachaDetailClient() {
     );
   };
 
+  // ── Sessão de Racha ──
+
+  const iniciarSessao = () => {
+    if (sessao) return;
+    setSessao({
+      iniciadoEm: formatarDataHoraLocal(new Date()),
+      posicoesTemporarias: {},
+      partidasJogadas: {},
+      partidas: [],
+      placarAtual: null,
+    });
+    showToast("Racha iniciado! Bom jogo ⚽");
+  };
+
+  const alterarPosicaoTemporaria = (playerId: string, posicao: string | null) => {
+    setSessao((prev) => {
+      if (!prev) return prev;
+      const posicoesTemporarias = { ...prev.posicoesTemporarias };
+      const oficial = players.find((p) => p.id === playerId)?.position;
+      if (!posicao || posicao === oficial) {
+        delete posicoesTemporarias[playerId];
+      } else {
+        posicoesTemporarias[playerId] = posicao;
+      }
+      return { ...prev, posicoesTemporarias };
+    });
+    setPosicaoTempPlayer(null);
+  };
+
+  const ajustarPartidasJogadas = (playerId: string, delta: number | "ZERAR") => {
+    setSessao((prev) => {
+      if (!prev) return prev;
+      const partidasJogadas = { ...prev.partidasJogadas };
+      const novoValor =
+        delta === "ZERAR" ? 0 : Math.max(0, (partidasJogadas[playerId] ?? 0) + delta);
+      if (novoValor === 0) delete partidasJogadas[playerId];
+      else partidasJogadas[playerId] = novoValor;
+      return { ...prev, partidasJogadas };
+    });
+  };
+
+  const handlePlacarChange = (placar: PlacarEmAndamento) => {
+    setSessao((prev) => (prev ? { ...prev, placarAtual: placar } : prev));
+  };
+
+  const handleEncerrarPartida = (placar: PlacarEmAndamento) => {
+    if (!sessao) return;
+    const timeA = teams.find((t) => t.id === placar.timeAId);
+    const timeB = teams.find((t) => t.id === placar.timeBId);
+    if (!timeA || !timeB || timeA.id === timeB.id) return;
+
+    const partida: PartidaSessaoDTO = {
+      ordem: sessao.partidas.length + 1,
+      nomeTimeA: timeA.nome,
+      nomeTimeB: timeB.nome,
+      placarA: placar.placarA,
+      placarB: placar.placarB,
+      jogadoresTimeA: timeA.jogadores.map(jogadorTimeParaSessao),
+      jogadoresTimeB: timeB.jogadores.map(jogadorTimeParaSessao),
+    };
+
+    const partidasJogadas = { ...sessao.partidasJogadas };
+    for (const j of [...timeA.jogadores, ...timeB.jogadores]) {
+      partidasJogadas[j.id] = (partidasJogadas[j.id] ?? 0) + 1;
+    }
+
+    setSessao({
+      ...sessao,
+      partidas: [...sessao.partidas, partida],
+      partidasJogadas,
+      placarAtual: null,
+    });
+
+    const vencedor = calcularVencedor(placar.placarA, placar.placarB);
+    const placarTexto = `${timeA.nome} ${placar.placarA} x ${placar.placarB} ${timeB.nome}`;
+
+    if (vencedor === "EMPATE") {
+      showToast(`Partida ${partida.ordem} registrada: ${placarTexto} (empate).`);
+    } else {
+      const timeVencedor = vencedor === "TIME_A" ? timeA : timeB;
+      const timePerdedor = vencedor === "TIME_A" ? timeB : timeA;
+      // Vencedor fica travado para o próximo sorteio; o perdedor sai do sorteio travado
+      setTeams((prev) =>
+        prev.map((t) =>
+          t.id === timeVencedor.id
+            ? { ...t, travado: true }
+            : t.id === timePerdedor.id
+              ? { ...t, travado: false }
+              : t
+        )
+      );
+      showToast(
+        `Partida ${partida.ordem}: ${placarTexto}. ${timeVencedor.nome} travado!`
+      );
+    }
+
+    setShowPlacarModal(false);
+  };
+
+  const abrirConfirmacaoSessao = (tipo: "FINALIZAR" | "DESCARTAR") => {
+    setErroSessao("");
+    setConfirmacaoSessao(tipo);
+  };
+
+  const descartarSessao = () => {
+    removerSessaoLocal(rachaId);
+    setSessao(null);
+    setConfirmacaoSessao(null);
+    setShowPlacarModal(false);
+    showToast("Sessão descartada. Nada foi salvo no histórico.");
+  };
+
+  const finalizarSessao = async () => {
+    if (!sessao || finalizandoSessao) return;
+
+    const presentes = players.filter((p) => p.confirmed);
+    if (presentes.length === 0) {
+      setErroSessao("Confirme a presença de pelo menos 1 jogador para finalizar.");
+      return;
+    }
+
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    setFinalizandoSessao(true);
+    setErroSessao("");
+
+    try {
+      await salvarSessao(token, rachaId, {
+        formato: selectedFormat,
+        iniciadoEm: sessao.iniciadoEm,
+        finalizadoEm: formatarDataHoraLocal(new Date()),
+        totalJogadores: presentes.length,
+        jogadoresPresentes: presentes.map((p) => ({
+          membroId: p.id,
+          nome: p.name,
+          posicao: p.position,
+          nota: p.rating,
+        })),
+        partidas: sessao.partidas,
+      });
+
+      removerSessaoLocal(rachaId);
+      setSessao(null);
+      setConfirmacaoSessao(null);
+      setShowPlacarModal(false);
+      setShowHistoricoModal(true);
+      showToast("Racha finalizado e salvo no histórico!");
+    } catch (falha) {
+      if (tratarErroAuth(falha)) return;
+      setErroSessao(
+        falha instanceof Error
+          ? falha.message
+          : "Não foi possível salvar o racha. Tente novamente."
+      );
+    } finally {
+      setFinalizandoSessao(false);
+    }
+  };
+
   const openAddModal = () => {
     setFormName("");
     setFormPosition(posicoesDisponiveis[0].codigo);
@@ -468,8 +730,11 @@ export default function RachaDetailClient() {
 
   const handleEditPlayer = async (e: FormEvent) => {
     e.preventDefault();
-    const nomeLimpo = formName.trim();
-    if (!editingPlayer || !nomeLimpo || salvandoJogador) return;
+    if (!editingPlayer || salvandoJogador) return;
+    // Perfil vinculado a uma conta: o nome é o username e não é editável
+    const perfilVinculado = Boolean(editingPlayer.userId);
+    const nomeLimpo = perfilVinculado ? editingPlayer.name : formName.trim();
+    if (!nomeLimpo) return;
 
     const token = getToken();
     if (!token) {
@@ -485,10 +750,9 @@ export default function RachaDetailClient() {
         token,
         rachaId,
         editingPlayer.id,
-        {
-          nome: nomeLimpo,
-          posicao: formPosition,
-        }
+        perfilVinculado
+          ? { posicao: formPosition }
+          : { nome: nomeLimpo, posicao: formPosition }
       );
 
       const playerAtualizado = membroParaPlayer(
@@ -504,6 +768,11 @@ export default function RachaDetailClient() {
                 ...playerAtualizado,
                 name: playerAtualizado.name || nomeLimpo,
                 position: playerAtualizado.position || formPosition,
+                // OVR recalculado pela API; sem corpo na resposta, mantém o atual
+                rating: playerAtualizado.rating > 0 ? playerAtualizado.rating : p.rating,
+                papel: playerAtualizado.papel ?? p.papel,
+                userId: playerAtualizado.userId ?? p.userId,
+                username: playerAtualizado.username ?? p.username,
               }
             : p
         )
@@ -685,6 +954,18 @@ export default function RachaDetailClient() {
         timesTravados.push(ids);
       }
 
+      // Durante a sessão: posições temporárias e partidas jogadas dos confirmados
+      const posicoesTemporarias: Record<string, string> = {};
+      const partidasJogadas: Record<string, number> = {};
+      if (sessao) {
+        for (const id of confirmadosIds) {
+          const temporaria = sessao.posicoesTemporarias[id];
+          if (temporaria) posicoesTemporarias[id] = temporaria;
+          const jogos = sessao.partidasJogadas[id];
+          if (jogos) partidasJogadas[id] = jogos;
+        }
+      }
+
       const resultado = await equilibrarTimes(
         token,
         rachaId,
@@ -693,6 +974,10 @@ export default function RachaDetailClient() {
         {
           prioridadeEquilibrio,
           ...(timesTravados.length > 0 ? { timesTravados } : {}),
+          ...(Object.keys(posicoesTemporarias).length > 0
+            ? { posicoesTemporarias }
+            : {}),
+          ...(Object.keys(partidasJogadas).length > 0 ? { partidasJogadas } : {}),
         }
       );
 
@@ -727,6 +1012,10 @@ export default function RachaDetailClient() {
 
       setTeams(timesFormatados);
       setDeFora(deForaFormatado);
+      // Times mudaram: o placar em andamento (se houver) deixa de valer
+      setSessao((prev) =>
+        prev && prev.placarAtual ? { ...prev, placarAtual: null } : prev
+      );
       setAbaMobile("TIMES");
       showToast("Times equilibrados com sucesso!");
     } catch (falha) {
@@ -1081,6 +1370,29 @@ export default function RachaDetailClient() {
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
             </svg>
           </button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            onClick={() => setShowHistoricoModal(true)}
+            title="Histórico de Rachas"
+            aria-label="Histórico de Rachas"
+            id="btn-historico-racha"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </button>
         </div>
 
         <div
@@ -1122,6 +1434,79 @@ export default function RachaDetailClient() {
             →
           </span>
         </button>
+      )}
+
+      {/* ── Sessão de Racha ── */}
+      {!carregandoDados && (
+        <section
+          className={`${styles.sessaoBar} ${sessao ? styles.sessaoBarAtiva : ""}`}
+          id="sessao-bar"
+          aria-label="Sessão de racha"
+        >
+          {sessao ? (
+            <>
+              <div className={styles.sessaoBarInfo}>
+                <span className={styles.sessaoLiveDot} aria-hidden="true" />
+                <div className={styles.sessaoBarTexto}>
+                  <strong id="sessao-em-andamento">Sessão em andamento</strong>
+                  <span className={styles.sessaoBarMeta}>
+                    Desde {formatarHora(sessao.iniciadoEm)} ·{" "}
+                    {sessao.partidas.length === 1
+                      ? "1 partida"
+                      : `${sessao.partidas.length} partidas`}
+                    {sessao.placarAtual &&
+                    (sessao.placarAtual.placarA > 0 || sessao.placarAtual.placarB > 0)
+                      ? ` · jogo rolando ${sessao.placarAtual.placarA} x ${sessao.placarAtual.placarB}`
+                      : ""}
+                  </span>
+                </div>
+              </div>
+              <div className={styles.sessaoBarActions}>
+                <button
+                  type="button"
+                  className={styles.sessaoBtnPlacar}
+                  onClick={() => setShowPlacarModal(true)}
+                  id="btn-placar-ao-vivo"
+                >
+                  Placar ao Vivo
+                </button>
+                <button
+                  type="button"
+                  className={styles.sessaoBtnFinalizar}
+                  onClick={() => abrirConfirmacaoSessao("FINALIZAR")}
+                  id="btn-finalizar-racha"
+                >
+                  Finalizar Racha
+                </button>
+                <button
+                  type="button"
+                  className={styles.sessaoBtnDescartar}
+                  onClick={() => abrirConfirmacaoSessao("DESCARTAR")}
+                  id="btn-descartar-sessao"
+                >
+                  Descartar
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={styles.sessaoBarTexto}>
+                <strong>Pronto para jogar?</strong>
+                <span className={styles.sessaoBarMeta}>
+                  Marque placares, controle quem jogou e salve tudo no histórico.
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles.btnPrimaryGreen}
+                onClick={iniciarSessao}
+                id="btn-iniciar-racha"
+              >
+                ▶ Iniciar Racha
+              </button>
+            </>
+          )}
+        </section>
       )}
 
       {/* ── Mobile Tabs (Jogadores | Times) ── */}
@@ -1205,6 +1590,10 @@ export default function RachaDetailClient() {
             ) : (
               players.map((player) => {
                 const proprioUsuario = ehProprioUsuario(player);
+                const podeEditar = ehAdminDoRacha || proprioUsuario;
+                const podeExcluir = ehAdminDoRacha && player.papel !== "ADMIN";
+                const posicaoTemporaria = sessao?.posicoesTemporarias[player.id];
+                const partidasDoJogador = sessao?.partidasJogadas[player.id] ?? 0;
                 const temMediaAtributos = Boolean(
                   player.mediaAtributos &&
                     Object.keys(player.mediaAtributos).length > 0
@@ -1288,11 +1677,16 @@ export default function RachaDetailClient() {
                               Atributos
                             </button>
                           )}
+                          {podeEditar && (
                           <button
                             type="button"
                             className={styles.editBtn}
                             onClick={() => openEditModal(player)}
-                            title="Editar jogador"
+                            title={
+                              proprioUsuario && !ehAdminDoRacha
+                                ? "Editar minha posição"
+                                : "Editar jogador"
+                            }
                             aria-label={`Editar ${player.name}`}
                             id={`edit-player-${player.id}`}
                           >
@@ -1310,6 +1704,8 @@ export default function RachaDetailClient() {
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
                           </button>
+                          )}
+                          {podeExcluir && (
                           <button
                             type="button"
                             className={styles.deleteBtn}
@@ -1335,12 +1731,26 @@ export default function RachaDetailClient() {
                               <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
                             </svg>
                           </button>
+                          )}
                         </div>
                       </div>
 
                       <div className={styles.playerBottomRow}>
                         <span className={styles.playerBadges}>
-                          <PositionBadge posicao={player.position} />
+                          <PositionBadge
+                            posicao={posicaoTemporaria ?? player.position}
+                          />
+                          {posicaoTemporaria && (
+                            <span
+                              className={styles.tempBadge}
+                              title={`Posição temporária nesta sessão (oficial: ${
+                                obterLabelPosicao(player.position) || "sem posição"
+                              })`}
+                              id={`temp-badge-${player.id}`}
+                            >
+                              Temp.
+                            </span>
+                          )}
                           {player.papel === "ADMIN" && (
                             <span
                               className={styles.adminBadge}
@@ -1353,6 +1763,55 @@ export default function RachaDetailClient() {
                         </span>
                         {renderStars(player.rating, player.id)}
                       </div>
+
+                      {sessao && (
+                        <div
+                          className={styles.sessaoPlayerRow}
+                          id={`sessao-player-${player.id}`}
+                        >
+                          <button
+                            type="button"
+                            className={styles.tempPosBtn}
+                            onClick={() => setPosicaoTempPlayer(player)}
+                            aria-label={`Alterar posição de ${player.name} nesta sessão`}
+                            id={`temp-pos-${player.id}`}
+                          >
+                            ⇄ Posição
+                          </button>
+                          <div className={styles.partidasCounter}>
+                            <span
+                              className={styles.partidasLabel}
+                              title="Partidas jogadas nesta sessão"
+                              id={`partidas-jogadas-${player.id}`}
+                            >
+                              {partidasDoJogador}{" "}
+                              {partidasDoJogador === 1 ? "jogo" : "jogos"}
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.counterBtn}
+                              onClick={() => ajustarPartidasJogadas(player.id, 1)}
+                              aria-label={`Somar 1 partida para ${player.name}`}
+                              id={`partidas-mais-${player.id}`}
+                            >
+                              +1
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.counterBtn}
+                              onClick={() =>
+                                ajustarPartidasJogadas(player.id, "ZERAR")
+                              }
+                              disabled={partidasDoJogador === 0}
+                              title="Zerar contador"
+                              aria-label={`Zerar partidas de ${player.name}`}
+                              id={`partidas-zerar-${player.id}`}
+                            >
+                              ↺
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1551,7 +2010,11 @@ export default function RachaDetailClient() {
             className={styles.modalContent}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className={styles.modalTitle}>Editar Jogador</h3>
+            <h3 className={styles.modalTitle}>
+              {ehProprioUsuario(editingPlayer) && !ehAdminDoRacha
+                ? "Editar Minha Posição"
+                : "Editar Jogador"}
+            </h3>
             <form onSubmit={handleEditPlayer} className={styles.modalForm}>
               <div className={styles.inputGroup}>
                 <label htmlFor="edit-name">Nome</label>
@@ -1559,10 +2022,16 @@ export default function RachaDetailClient() {
                   id="edit-name"
                   type="text"
                   value={formName}
-                  disabled={salvandoJogador}
+                  disabled={salvandoJogador || Boolean(editingPlayer.userId)}
                   onChange={(e) => setFormName(e.target.value)}
-                  required
+                  required={!editingPlayer.userId}
                 />
+                {editingPlayer.userId && (
+                  <span className={styles.fieldHint} id="edit-name-hint">
+                    Perfil vinculado a uma conta: o nome exibido é o nome de
+                    usuário e não pode ser alterado aqui.
+                  </span>
+                )}
               </div>
 
               <div className={styles.inputGroup}>
@@ -1593,15 +2062,17 @@ export default function RachaDetailClient() {
               )}
 
               <div className={styles.modalActions}>
-                <button
-                  type="button"
-                  className={styles.btnDanger}
-                  disabled={salvandoJogador}
-                  onClick={() => handleDeletePlayer(editingPlayer)}
-                  id="btn-excluir-jogador"
-                >
-                  Excluir
-                </button>
+                {ehAdminDoRacha && editingPlayer.papel !== "ADMIN" && (
+                  <button
+                    type="button"
+                    className={styles.btnDanger}
+                    disabled={salvandoJogador}
+                    onClick={() => handleDeletePlayer(editingPlayer)}
+                    id="btn-excluir-jogador"
+                  >
+                    Excluir
+                  </button>
+                )}
                 <button
                   type="button"
                   className={styles.btnSecondary}
@@ -1683,6 +2154,194 @@ export default function RachaDetailClient() {
         onClose={() => setShowRankingMvpModal(false)}
         onAuthError={tratarErroAuth}
       />
+
+      {/* ── Sessão: Placar ao Vivo e Histórico ── */}
+      <PlacarAoVivoModal
+        aberto={showPlacarModal && Boolean(sessao)}
+        esporte={esporteChave}
+        times={teams}
+        placar={sessao?.placarAtual ?? null}
+        partidasRegistradas={sessao?.partidas ?? []}
+        onPlacarChange={handlePlacarChange}
+        onEncerrarPartida={handleEncerrarPartida}
+        onClose={() => setShowPlacarModal(false)}
+      />
+
+      <HistoricoSessoesModal
+        aberto={showHistoricoModal}
+        token={getToken() ?? ""}
+        rachaId={rachaId}
+        ehAdmin={ehAdminDoRacha}
+        usuarioLogadoId={usuarioLogadoId}
+        onClose={() => setShowHistoricoModal(false)}
+        onAuthError={tratarErroAuth}
+      />
+
+      {/* ── Posição temporária (somente nesta sessão) ── */}
+      {sessao && posicaoTempPlayer && (
+        <div
+          className={styles.modalOverlay}
+          onClick={() => setPosicaoTempPlayer(null)}
+        >
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="posicao-temp-titulo"
+          >
+            <h3 className={styles.modalTitle} id="posicao-temp-titulo">
+              Posição nesta sessão
+            </h3>
+            <p className={styles.editHintText}>
+              <strong>{posicaoTempPlayer.name}</strong> · oficial:{" "}
+              {obterLabelPosicao(posicaoTempPlayer.position) || "sem posição"}.
+              Vale só para os sorteios desta sessão: a posição oficial e o OVR
+              não mudam.
+            </p>
+            <div
+              className={styles.posTempGrid}
+              role="radiogroup"
+              aria-label="Posição temporária"
+            >
+              {posicoesDisponiveis.map((pos) => {
+                const atual =
+                  sessao.posicoesTemporarias[posicaoTempPlayer.id] ??
+                  posicaoTempPlayer.position;
+                const ativa = atual === pos.codigo;
+                return (
+                  <button
+                    key={pos.codigo}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativa}
+                    className={`${styles.posTempOption} ${
+                      ativa ? styles.posTempOptionActive : ""
+                    }`}
+                    onClick={() =>
+                      alterarPosicaoTemporaria(posicaoTempPlayer.id, pos.codigo)
+                    }
+                    id={`temp-pos-opcao-${pos.codigo}`}
+                  >
+                    {pos.label}
+                    {pos.codigo === posicaoTempPlayer.position && (
+                      <span className={styles.posTempOficial}>oficial</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => alterarPosicaoTemporaria(posicaoTempPlayer.id, null)}
+                disabled={!sessao.posicoesTemporarias[posicaoTempPlayer.id]}
+                id="btn-restaurar-posicao-oficial"
+              >
+                Restaurar oficial
+              </button>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => setPosicaoTempPlayer(null)}
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Confirmação: Finalizar / Descartar sessão ── */}
+      {sessao && confirmacaoSessao && (
+        <div
+          className={styles.modalOverlay}
+          onClick={() => !finalizandoSessao && setConfirmacaoSessao(null)}
+        >
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmacao-sessao-titulo"
+          >
+            <h3 className={styles.modalTitle} id="confirmacao-sessao-titulo">
+              {confirmacaoSessao === "FINALIZAR"
+                ? "Finalizar Racha"
+                : "Descartar sessão"}
+            </h3>
+            {confirmacaoSessao === "FINALIZAR" ? (
+              <p className={styles.confirmText}>
+                Salvar este racha no histórico com{" "}
+                <strong>
+                  {confirmedCount}{" "}
+                  {confirmedCount === 1 ? "jogador presente" : "jogadores presentes"}
+                </strong>{" "}
+                e{" "}
+                <strong>
+                  {sessao.partidas.length}{" "}
+                  {sessao.partidas.length === 1 ? "partida" : "partidas"}
+                </strong>
+                ? O histórico fica visível para todos os membros.
+              </p>
+            ) : (
+              <p className={styles.confirmText}>
+                Descartar a sessão em andamento? As{" "}
+                <strong>{sessao.partidas.length} partidas registradas</strong>,
+                posições temporárias e contadores serão perdidos e nada será
+                salvo no histórico.
+              </p>
+            )}
+
+            {sessao.placarAtual &&
+              (sessao.placarAtual.placarA > 0 || sessao.placarAtual.placarB > 0) && (
+                <p className={styles.confirmWarn}>
+                  ⚠ Há uma partida em andamento ({sessao.placarAtual.placarA} x{" "}
+                  {sessao.placarAtual.placarB}) que ainda não foi encerrada no
+                  placar e não será salva.
+                </p>
+              )}
+
+            {erroSessao && (
+              <p className={styles.modalError} role="alert">
+                {erroSessao}
+              </p>
+            )}
+
+            <div className={`${styles.modalActions} ${styles.modalActionsStack}`}>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => setConfirmacaoSessao(null)}
+                disabled={finalizandoSessao}
+              >
+                Voltar
+              </button>
+              {confirmacaoSessao === "FINALIZAR" ? (
+                <button
+                  type="button"
+                  className={styles.btnPrimaryGreen}
+                  onClick={finalizarSessao}
+                  disabled={finalizandoSessao}
+                  id="btn-confirmar-finalizar-racha"
+                >
+                  {finalizandoSessao ? "Salvando..." : "Finalizar e salvar"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.btnDangerSolid}
+                  onClick={descartarSessao}
+                  id="btn-confirmar-descartar-sessao"
+                >
+                  Descartar sessão
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

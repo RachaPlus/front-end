@@ -1,4 +1,7 @@
-import type { EsporteChave } from "../constants/posicoes";
+import {
+  normalizarCodigoPosicao,
+  type EsporteChave,
+} from "../constants/posicoes";
 import type {
   GrupoDeForaAPI,
   MembroRacha,
@@ -400,6 +403,7 @@ export function equilibrarTimesDemo(params: {
   timesTravados?: string[][];
   partidasJogadas?: Record<string, number>;
   prioridadeEquilibrio?: PrioridadeEquilibrio;
+  posicoesTemporarias?: Record<string, string>;
 }): ResultadoEquilibrioTimes {
   const {
     todos,
@@ -409,9 +413,16 @@ export function equilibrarTimesDemo(params: {
     timesTravados,
     partidasJogadas = {},
     prioridadeEquilibrio = "POSICAO_E_NOTA",
+    posicoesTemporarias = {},
   } = params;
 
-  const mapaPorId = new Map(todos.map((m) => [m.id, m]));
+  // Posição temporária vale só para este sorteio (cópia em memória)
+  const mapaPorId = new Map(
+    todos.map((m) => {
+      const temporaria = normalizarCodigoPosicao(posicoesTemporarias[m.id]);
+      return [m.id, temporaria ? { ...m, posicao: temporaria } : m];
+    })
+  );
   const confirmados = confirmadosIds
     .map((id) => mapaPorId.get(id))
     .filter((m): m is MembroRacha => Boolean(m));
